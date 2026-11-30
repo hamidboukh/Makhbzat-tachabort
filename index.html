@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8b4b2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مخبزة تشبورت">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>مخبزة تشبورت</title>
+<style>
+:root{--brown:#8b4b2b;--cream:#fff8ef;--ink:#30251f;--muted:#77685f;--line:#eadfd4}
+*{box-sizing:border-box}body{margin:0;background:#f7f3ee;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
+header{background:var(--brown);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+header small{opacity:.85}header h1{margin:8px 0 4px;font-size:25px}
+main{padding:16px;max-width:760px;margin:auto}.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:-8px}
+.card,.tile{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 3px 12px #4a2b1510}
+.card small{color:var(--muted)}.value{font-size:23px;font-weight:750;margin-top:8px}
+h2{font-size:18px;margin:22px 2px 12px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{min-height:92px;text-align:right;font-size:15px;font-weight:700;color:var(--ink);border:1px solid var(--line);cursor:pointer}
+.tile span{display:block;font-size:24px;margin-bottom:8px}
+button,input,select{font:inherit}button.primary{background:var(--brown);color:white;border:0;border-radius:12px;padding:12px 16px;width:100%;font-weight:700}
+.panel{display:none;background:white;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.panel.active{display:block}.field{margin:12px 0}.field label{display:block;font-size:14px;margin-bottom:6px;color:var(--muted)}
+.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}
+.notice{font-size:12px;color:var(--muted);line-height:1.7;margin-top:18px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+</style>
+</head>
+<body>
+<header><small>نظام إدارة المخبزة</small><h1>مخبزة تشبورت</h1><div>إدارة الإنتاج والمبيعات والمخزون</div></header>
+<main>
+<div class="summary">
+ <div class="card"><small>مبيعات اليوم</small><div class="value" id="salesTotal">0.00 DH</div></div>
+ <div class="card"><small>عدد أرغفة اليوم</small><div class="value" id="loavesTotal">0</div></div>
+</div>
+<h2>الأقسام الرئيسية</h2>
+<div class="tiles">
+ <button class="tile" data-panel="production"><span>🥖</span>الإنتاج اليومي</button>
+ <button class="tile" data-panel="sales"><span>🧾</span>المبيعات</button>
+ <button class="tile" data-panel="shops"><span>🏪</span>أصحاب المحلات</button>
+ <button class="tile" data-panel="materials"><span>🌾</span>المواد الأولية</button>
+ <button class="tile" data-panel="expenses"><span>💰</span>المصاريف</button>
+ <button class="tile" data-panel="reports"><span>📊</span>التقارير</button>
+ <button class="tile" data-panel="backup"><span>🛡️</span>النسخ الاحتياطي</button>
+ <button class="tile" data-panel="settings"><span>⚙️</span>الإعدادات</button>
+</div>
+<section id="production" class="panel">
+<h2>تسجيل الإنتاج اليومي</h2>
+<div class="field"><label>التاريخ</label><input type="date" id="pDate"></div>
+<div class="field"><label>حجم الخبز</label><select id="pSize"><option>صغير</option><option>متوسط</option><option>كبير</option></select></div>
+<div class="field"><label>عدد الأرغفة المنتجة</label><input type="number" min="0" id="pQty" placeholder="مثلاً 300"></div>
+<div class="actions"><button class="primary" id="saveProduction">حفظ الإنتاج</button></div>
+</section>
+<section id="sales" class="panel">
+<h2>تسجيل مبيعات الزبائن العاديين</h2>
+<div class="field"><label>التاريخ</label><input type="date" id="sDate"></div>
+<div class="field"><label>حجم الخبز</label><select id="sSize"><option>صغير</option><option>متوسط</option><option>كبير</option></select></div>
+<div class="field"><label>العدد المباع</label><input type="number" min="0" id="sQty" placeholder="مثلاً 100"></div>
+<div class="field"><label>ثمن الوحدة بالدرهم</label><input type="number" min="0" step="0.01" id="sPrice" placeholder="أدخل السعر"></div>
+<div class="actions"><button class="primary" id="saveSale">حفظ المبيعات</button></div>
+</section>
+<section id="shops" class="panel"><h2>أصحاب المحلات</h2><p>سيضاف هنا سجل مستقل لكل محل، مع الكميات اليومية وطريقة الدفع والدفعات والرصيد المتبقي.</p></section>
+<section id="materials" class="panel"><h2>المواد الأولية والمخزون</h2><p>فورص، دقيق القمح، السكر، البلبولة، النخالة، السميد، الخميرة، الملح ومحسن الخبز.</p></section>
+<section id="expenses" class="panel"><h2>المصاريف</h2><p>إدخال المصاريف اليومية والشهرية، مثل الماء والكهرباء والكراء.</p></section>
+<section id="reports" class="panel"><h2>التقارير</h2><p id="reportText">ستظهر هنا ملخصات الإنتاج والمبيعات والمصاريف والأرباح بعد بناء وحدات الحساب.</p></section>
+<section id="backup" class="panel"><h2>النسخ الاحتياطي</h2><p>سنضيف تصدير نسخة احتياطية واسترجاعها في المرحلة التالية. لا تعتمد على هذا الإصدار لحفظ سجلاتك التجارية بعد.</p></section>
+<section id="settings" class="panel"><h2>الإعدادات</h2><p>العملة المعتمدة: الدرهم المغربي (DH).</p></section>
+<p class="notice">هذه نسخة تأسيسية أولية لا تزال قيد التطوير. لا تستخدمها بعد كسجل محاسبي نهائي. يلزم نشرها عبر اتصال آمن أول مرة حتى يمكن إضافتها إلى شاشة iPhone وتفعيل العمل دون إنترنت.</p>
+</main>
+<footer>مخبزة تشبورت · الإصدار التأسيسي</footer>
+<script src="app.js"></script>
+</body></html>
