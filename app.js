@@ -1,16 +1,16 @@
-const DB_NAME="tchbort_bakery", DB_VERSION=2;
+const DB_NAME="tchbort_bakery", DB_VERSION=3;
 const sizes=["صغير","متوسط","كبير"];
 const sizeKeys=["small","medium","large"];
 const $=id=>document.getElementById(id);
 function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function money(n){return (Number(n)||0).toFixed(2);}
-function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const db=r.result;const stores=["production","sales","shops","shopSales","shopPayments","settings"];for(const s of stores)if(!db.objectStoreNames.contains(s))db.createObjectStore(s,{keyPath:"id",autoIncrement:true});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const db=r.result;const stores=["production","sales","shops","shopSales","shopPayments","settings","materials","materialPurchases","materialUsages"];for(const s of stores)if(!db.objectStoreNames.contains(s))db.createObjectStore(s,{keyPath:"id",autoIncrement:true});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function addRecord(store,record){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).add(record);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}
 async function putRecord(store,record){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(record);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}
 async function allRecords(store){const db=await openDB();return new Promise((resolve,reject)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function getRecord(store,id){const db=await openDB();return new Promise((resolve,reject)=>{const r=db.transaction(store).objectStore(store).get(Number(id));r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function latestSettings(){const a=await allRecords("settings");return a.sort((x,y)=>y.id-x.id)[0]||{retail:{small:0,medium:0,large:0},wholesale:{small:0,medium:0,large:0}};}
-function setTodayFields(){["pDate","sDate","shopSaleDate","paymentDate"].forEach(id=>$(id).value=localDate());}
+function setTodayFields(){["pDate","sDate","shopSaleDate","paymentDate","purchaseDate","usageDate"].forEach(id=>$(id).value=localDate());}
 document.querySelectorAll(".tile").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));$(b.dataset.panel).classList.add("active");$(b.dataset.panel).scrollIntoView({behavior:"smooth",block:"start"});}));
 $("saveProduction").addEventListener("click",async()=>{const qty=Number($("pQty").value);if(!Number.isInteger(qty)||qty<=0||!$("pDate").value)return alert("أدخل التاريخ وعدداً صحيحاً أكبر من صفر.");await addRecord("production",{date:$("pDate").value,size:$("pSize").value,qty});$("pQty").value="";await refresh();alert("تم حفظ الإنتاج على هذا الهاتف.");});
 $("saveSale").addEventListener("click",async()=>{const qty=Number($("sQty").value),price=Number($("sPrice").value);if(!Number.isInteger(qty)||qty<=0||!Number.isFinite(price)||price<0||!$("sDate").value)return alert("تحقق من التاريخ والعدد والثمن.");await addRecord("sales",{date:$("sDate").value,size:$("sSize").value,qty,price,total:qty*price});$("sQty").value="";$("sPrice").value="";await refresh();alert("تم حفظ المبيعات على هذا الهاتف.");});
@@ -34,6 +34,93 @@ async function showLedger(id){const s=await getRecord("shops",id);if(!s)return;c
 $("savePrices").addEventListener("click",async()=>{const retail={},wholesale={};for(let i=0;i<3;i++){retail[sizeKeys[i]]=Number($("retail"+["Small","Medium","Large"][i]).value)||0;wholesale[sizeKeys[i]]=Number($("wholesale"+["Small","Medium","Large"][i]).value)||0;}if(Object.values(retail).some(x=>x<0)||Object.values(wholesale).some(x=>x<0))return alert("تحقق من الأسعار.");await addRecord("settings",{retail,wholesale,updatedAt:new Date().toISOString()});await updateShopSaleTotal();alert("تم حفظ الأسعار. ستُحفظ الأسعار الجديدة مع العمليات القادمة فقط.");});
 async function loadPrices(){const s=await latestSettings();["Small","Medium","Large"].forEach((n,i)=>{$("retail"+n).value=s.retail?.[sizeKeys[i]]??"";$("wholesale"+n).value=s.wholesale?.[sizeKeys[i]]??"";});}
 async function refresh(){const [sales,prod,shopSales,balances]=await Promise.all([allRecords("sales"),allRecords("production"),allRecords("shopSales"),shopBalances()]);const date=localDate();const daySales=sales.filter(x=>x.date===date),dayProd=prod.filter(x=>x.date===date),dayShop=shopSales.filter(x=>x.date===date);$("salesTotal").textContent=money(daySales.reduce((s,x)=>s+x.total,0))+" DH";$("loavesTotal").textContent=dayProd.reduce((s,x)=>s+x.qty,0);$("shopSalesToday").textContent=money(dayShop.reduce((s,x)=>s+x.total,0))+" DH";$("shopDebtTotal").textContent=money(balances.reduce((s,x)=>s+x.balance,0))+" DH";}
+
+// المواد الأولية والمخزون: الكميات الداخلية موحدة بالغرام.
+const defaultMaterials=["دقيق الفورص","دقيق القمح","السكر","البلبولة","النخالة","السميد","الخميرة","الملح","محسن الخبز"];
+const gramsFor=(quantity,unit)=>Number(quantity)*(unit==="kg"?1000:1);
+const quantityLabel=grams=>grams>=1000?`${money(grams/1000)} كغ`:`${money(grams)} غ`;
+async function ensureDefaultMaterials(){
+ const existing=await allRecords("materials");
+ if(!existing.length){
+  for(const name of defaultMaterials) await addRecord("materials",{name,createdAt:new Date().toISOString(),active:true});
+ }
+}
+async function refreshMaterials(){
+ await ensureDefaultMaterials();
+ const [materials,purchases,usages]=await Promise.all([allRecords("materials"),allRecords("materialPurchases"),allRecords("materialUsages")]);
+ const active=materials.filter(m=>m.active!==false);
+ const options=active.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
+ const pSel=$("purchaseMaterial"),uSel=$("usageMaterial");
+ const oldP=pSel.value,oldU=uSel.value;
+ pSel.innerHTML=options;uSel.innerHTML=options;
+ if(active.some(m=>String(m.id)===oldP))pSel.value=oldP;
+ if(active.some(m=>String(m.id)===oldU))uSel.value=oldU;
+ const stockRows=active.map(m=>{
+  const pp=purchases.filter(x=>x.materialId===m.id),uu=usages.filter(x=>x.materialId===m.id);
+  const bought=pp.reduce((s,x)=>s+x.quantityGrams,0),used=uu.reduce((s,x)=>s+x.quantityGrams,0);
+  const cost=pp.reduce((s,x)=>s+x.totalCost,0),remaining=bought-used;
+  const value=bought>0?Math.max(0,remaining)*(cost/bought):0;
+  return {m,bought,used,remaining,value};
+ });
+ $("materialStock").innerHTML=stockRows.length?stockRows.map(x=>`<div class="shop-item"><div class="row"><div><h3>${escapeHtml(x.m.name)}</h3><div class="muted">مشتريات: ${quantityLabel(x.bought)} · مستهلك: ${quantityLabel(x.used)}</div></div><div><div class="muted">الرصيد المتبقي</div><div class="${x.remaining<0?"balance":"paid"}">${quantityLabel(x.remaining)}</div><div class="muted">قيمة تقديرية: ${money(x.value)} DH</div></div></div></div>`).join(""):'<p class="muted">لا توجد مواد مسجلة.</p>';
+ const history=[
+  ...purchases.map(x=>({date:x.date,name:x.materialName,type:"شراء",detail:`${quantityLabel(x.quantityGrams)} · ${money(x.totalCost)} DH`})),
+  ...usages.map(x=>({date:x.date,name:x.materialName,type:"استهلاك",detail:`${quantityLabel(x.quantityGrams)}${x.note?" · "+escapeHtml(x.note):""}`}))
+ ].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
+ $("materialHistory").innerHTML=history.length?`<table><thead><tr><th>التاريخ</th><th>المادة</th><th>الحركة</th><th>الكمية / المبلغ</th></tr></thead><tbody>${history.map(x=>`<tr><td>${x.date}</td><td>${escapeHtml(x.name)}</td><td>${x.type}</td><td>${x.detail}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">لا توجد مشتريات أو عمليات استهلاك بعد.</p>';
+}
+$("addMaterial").addEventListener("click",async()=>{
+ const name=$("newMaterialName").value.trim();
+ if(!name)return alert("أدخل اسم المادة.");
+ const materials=await allRecords("materials");
+ if(materials.some(m=>m.name.trim().toLowerCase()===name.toLowerCase()))return alert("هذه المادة مسجلة من قبل.");
+ await addRecord("materials",{name,createdAt:new Date().toISOString(),active:true});
+ $("newMaterialName").value="";
+ await refreshMaterials();
+ alert("تمت إضافة المادة.");
+});
+$("purchaseMode").addEventListener("change",()=>{
+ const packages=$("purchaseMode").value==="package";
+ $("packageFields").classList.toggle("hidden",!packages);
+ $("bulkFields").classList.toggle("hidden",packages);
+});
+$("savePurchase").addEventListener("click",async()=>{
+ const materialId=Number($("purchaseMaterial").value),date=$("purchaseDate").value;
+ const material=await getRecord("materials",materialId);
+ if(!material||!date)return alert("اختر المادة وأدخل تاريخ الشراء.");
+ let quantityGrams,totalCost,mode=$("purchaseMode").value,details={};
+ if(mode==="package"){
+  const count=Number($("packageCount").value),weight=Number($("packageWeight").value),price=Number($("packagePrice").value);
+  if(!Number.isInteger(count)||count<=0||!Number.isFinite(weight)||weight<=0||!Number.isFinite(price)||price<0)return alert("تحقق من عدد العبوات ووزن العبوة وثمنها.");
+  quantityGrams=count*gramsFor(weight,$("packageUnit").value);totalCost=count*price;
+  details={packageCount:count,packageWeight:weight,packageUnit:$("packageUnit").value,packagePrice:price};
+ }else{
+  const quantity=Number($("bulkQuantity").value),price=Number($("bulkPrice").value);
+  if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<0)return alert("تحقق من الكمية والثمن الإجمالي.");
+  quantityGrams=gramsFor(quantity,$("bulkUnit").value);totalCost=price;
+  details={bulkQuantity:quantity,bulkUnit:$("bulkUnit").value};
+ }
+ await addRecord("materialPurchases",{materialId,materialName:material.name,date,mode,quantityGrams,totalCost,...details,createdAt:new Date().toISOString()});
+ $("packageCount").value="1";$("packageWeight").value="";$("packagePrice").value="";$("bulkQuantity").value="";$("bulkPrice").value="";
+ await refreshMaterials();
+ alert("تم حفظ المشتريات وتحديث المخزون.");
+});
+$("saveUsage").addEventListener("click",async()=>{
+ const materialId=Number($("usageMaterial").value),date=$("usageDate").value,quantity=Number($("usageQuantity").value),unit=$("usageUnit").value;
+ const material=await getRecord("materials",materialId);
+ if(!material||!date||!Number.isFinite(quantity)||quantity<=0)return alert("اختر المادة وأدخل التاريخ والكمية بشكل صحيح.");
+ const quantityGrams=gramsFor(quantity,unit);
+ const [purchases,usages]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages")]);
+ const bought=purchases.filter(x=>x.materialId===materialId).reduce((s,x)=>s+x.quantityGrams,0);
+ const used=usages.filter(x=>x.materialId===materialId).reduce((s,x)=>s+x.quantityGrams,0);
+ const remaining=bought-used;
+ if(quantityGrams>remaining+0.0001)return alert(`الكمية المطلوبة أكبر من المخزون المتبقي (${quantityLabel(remaining)}). سجّل المشتريات أولاً.`);
+ await addRecord("materialUsages",{materialId,materialName:material.name,date,quantityGrams,enteredQuantity:quantity,unit,note:$("usageNote").value.trim(),createdAt:new Date().toISOString()});
+ $("usageQuantity").value="";$("usageNote").value="";
+ await refreshMaterials();
+ alert("تم حفظ الاستهلاك وتحديث المخزون.");
+});
+
 setTodayFields();
-Promise.all([loadPrices(),refreshShops(),refresh()]).then(updateShopSaleTotal).catch(e=>{console.error(e);alert("تعذر فتح قاعدة البيانات المحلية. أعد فتح التطبيق.");});
+Promise.all([loadPrices(),refreshShops(),refresh(),refreshMaterials()]).then(updateShopSaleTotal).catch(e=>{console.error(e);alert("تعذر فتح قاعدة البيانات المحلية. أعد فتح التطبيق.");});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));

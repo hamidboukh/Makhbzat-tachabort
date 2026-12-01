@@ -132,7 +132,54 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div id="shopLedger" class="subpanel hidden"></div>
 </section>
 
-<section id="materials" class="panel"><h2>المواد الأولية والمخزون</h2><p>سيتم تطوير هذا القسم في المرحلة التالية.</p></section>
+<section id="materials" class="panel">
+<h2>المواد الأولية والمخزون</h2>
+<p class="muted">سجّل المشتريات والاستهلاك يدوياً. يحوّل التطبيق الغرامات والكيلوغرامات إلى وحدة موحدة لحساب الرصيد.</p>
+<div class="subpanel">
+<h3>إضافة مادة جديدة</h3>
+<div class="row">
+<div class="field"><label>اسم المادة</label><input id="newMaterialName" maxlength="80" placeholder="مثلاً: زيت"></div>
+<div class="field" style="align-self:end"><button class="secondary" id="addMaterial">إضافة المادة</button></div>
+</div>
+</div>
+<div class="subpanel">
+<h3>تسجيل شراء</h3>
+<div class="field"><label>المادة</label><select id="purchaseMaterial"></select></div>
+<div class="field"><label>تاريخ الشراء</label><input type="date" id="purchaseDate"></div>
+<div class="field"><label>طريقة الشراء</label><select id="purchaseMode"><option value="package">بالعبوة</option><option value="bulk">بالكمية الإجمالية</option></select></div>
+<div id="packageFields">
+<div class="row">
+<div class="field"><label>عدد العبوات</label><input type="number" id="packageCount" min="1" step="1" value="1"></div>
+<div class="field"><label>وزن العبوة</label><input type="number" id="packageWeight" min="0.001" step="any" placeholder="مثلاً 50"></div>
+</div>
+<div class="field"><label>وحدة وزن العبوة</label><select id="packageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
+<div class="field"><label>ثمن العبوة الواحدة (DH)</label><input type="number" id="packagePrice" min="0" step="0.01"></div>
+</div>
+<div id="bulkFields" class="hidden">
+<div class="row">
+<div class="field"><label>الكمية الإجمالية</label><input type="number" id="bulkQuantity" min="0.001" step="any"></div>
+<div class="field"><label>الوحدة</label><select id="bulkUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
+</div>
+<div class="field"><label>الثمن الإجمالي (DH)</label><input type="number" id="bulkPrice" min="0" step="0.01"></div>
+</div>
+<button class="primary" id="savePurchase">حفظ المشتريات</button>
+</div>
+<div class="subpanel">
+<h3>تسجيل الاستهلاك اليومي</h3>
+<div class="field"><label>المادة</label><select id="usageMaterial"></select></div>
+<div class="row">
+<div class="field"><label>التاريخ</label><input type="date" id="usageDate"></div>
+<div class="field"><label>الكمية المستهلكة</label><input type="number" id="usageQuantity" min="0.001" step="any" placeholder="مثلاً 500"></div>
+</div>
+<div class="field"><label>الوحدة</label><select id="usageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
+<div class="field"><label>ملاحظة</label><input id="usageNote" placeholder="اختياري"></div>
+<button class="primary" id="saveUsage">حفظ الاستهلاك</button>
+</div>
+<h3>رصيد المواد</h3>
+<div id="materialStock" class="shop-list"><p class="muted">جارٍ تحميل المخزون...</p></div>
+<h3>آخر الحركات</h3>
+<div id="materialHistory" class="table-wrap"></div>
+</section>
 <section id="expenses" class="panel"><h2>المصاريف</h2><p>سيتم تطوير هذا القسم في المرحلة التالية.</p></section>
 <section id="reports" class="panel"><h2>التقارير</h2><p id="reportText">سيتم توسيع التقارير بعد إكمال وحدات الحساب.</p></section>
 <section id="backup" class="panel"><h2>النسخ الاحتياطي</h2><p>لم تُفعّل وظيفة النسخ الاحتياطي بعد. لا تعتمد على هذا الإصدار وحده لحفظ سجلاتك التجارية.</p></section>
