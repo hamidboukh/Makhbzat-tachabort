@@ -43,6 +43,9 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 .small-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .small-grid .field{margin:8px 0}
 .badge{display:inline-block;padding:4px 8px;border-radius:20px;background:#f4ece4;font-size:12px}
+.day-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.day-option{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.day-option input{width:20px;height:20px;accent-color:var(--brown)}
 @media(max-width:420px){.small-grid{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -62,6 +65,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
  <button class="tile" data-panel="shops"><span>🏪</span>أصحاب المحلات</button>
  <button class="tile" data-panel="materials"><span>🌾</span>المواد الأولية</button>
  <button class="tile" data-panel="expenses"><span>💰</span>المصاريف</button>
+ <button class="tile" data-panel="workers"><span>👷</span>العمال والأجور</button>
  <button class="tile" data-panel="reports"><span>📊</span>التقارير</button>
  <button class="tile" data-panel="backup"><span>🛡️</span>النسخ الاحتياطي</button>
  <button class="tile" data-panel="settings"><span>⚙️</span>الإعدادات والأسعار</button>
@@ -81,23 +85,17 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label>ثمن الوحدة بالدرهم</label><input type="number" min="0" step="0.01" id="sPrice" placeholder="أدخل السعر"></div>
 <div class="actions"><button class="primary" id="saveSale">حفظ المبيعات</button></div>
 </section>
-
 <section id="shops" class="panel">
 <h2>إدارة أصحاب المحلات</h2>
 <p class="muted">كل محل له حساب مستقل. تُسجّل قيمة الخبز أولاً كمبلغ مستحق، ثم تُسجّل الدفعات بشكل منفصل حتى لو تم الدفع نقداً في نفس اليوم.</p>
 <div class="actions"><button class="primary" id="showShopForm">+ إضافة محل جديد</button></div>
 <div id="shopForm" class="subpanel hidden">
-<h3 id="shopFormTitle">بيانات المحل</h3>
-<input type="hidden" id="shopEditId">
+<h3 id="shopFormTitle">بيانات المحل</h3><input type="hidden" id="shopEditId">
 <div class="field"><label>اسم المحل *</label><input id="shopName" maxlength="80" placeholder="اسم المحل"></div>
-<div class="row">
-<div class="field"><label>رقم الهاتف</label><input id="shopPhone" type="tel" placeholder="اختياري"></div>
-<div class="field"><label>العنوان</label><input id="shopAddress" placeholder="اختياري"></div>
-</div>
+<div class="row"><div class="field"><label>رقم الهاتف</label><input id="shopPhone" type="tel" placeholder="اختياري"></div><div class="field"><label>العنوان</label><input id="shopAddress" placeholder="اختياري"></div></div>
 <div class="field"><label>طريقة التسديد المعتادة</label><select id="shopCycle"><option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select></div>
 <div class="actions"><button class="primary" id="saveShop">حفظ المحل</button><button class="secondary" id="cancelShop">إلغاء</button></div>
 </div>
-
 <div class="subpanel">
 <h3>تسجيل كمية الخبز التي أخذها محل</h3>
 <div class="field"><label>التاريخ</label><input type="date" id="shopSaleDate"></div>
@@ -112,97 +110,78 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label>طريقة الدفع إذا أدى الآن</label><select id="shopImmediateMethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="other">أخرى</option></select></div>
 <div class="field"><label>ملاحظة</label><input id="shopSaleNote" placeholder="اختياري"></div>
 <button class="primary" id="saveShopSale">حفظ الكمية وإثبات المستحق</button>
-<p class="muted">تُحسب قيمة الكمية بأسعار المحلات المحددة في الإعدادات. يمكنك تسجيل دفعة جزئية أو كاملة الآن.</p>
 </div>
-
 <div class="subpanel">
 <h3>تسجيل دفعة مستقلة</h3>
 <div class="field"><label>المحل</label><select id="paymentShop"><option value="">— اختر المحل —</option></select></div>
-<div class="row">
-<div class="field"><label>تاريخ الدفع</label><input type="date" id="paymentDate"></div>
-<div class="field"><label>المبلغ (DH)</label><input type="number" id="paymentAmount" min="0.01" step="0.01" placeholder="مثلاً 100"></div>
-</div>
+<div class="row"><div class="field"><label>تاريخ الدفع</label><input type="date" id="paymentDate"></div><div class="field"><label>المبلغ (DH)</label><input type="number" id="paymentAmount" min="0.01" step="0.01" placeholder="مثلاً 100"></div></div>
 <div class="field"><label>طريقة الدفع</label><select id="paymentMethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="other">أخرى</option></select></div>
 <div class="field"><label>ملاحظة أو مرجع التحويل</label><input id="paymentNote" placeholder="اختياري"></div>
 <button class="primary" id="savePayment">حفظ الدفعة</button>
 </div>
-
-<h3>قائمة المحلات والحسابات</h3>
-<div id="shopList" class="shop-list"><p class="muted">لا توجد محلات مسجلة بعد.</p></div>
-<div id="shopLedger" class="subpanel hidden"></div>
+<h3>قائمة المحلات والحسابات</h3><div id="shopList" class="shop-list"><p class="muted">لا توجد محلات مسجلة بعد.</p></div><div id="shopLedger" class="subpanel hidden"></div>
 </section>
-
 <section id="materials" class="panel">
-<h2>المواد الأولية والمخزون</h2>
-<p class="muted">سجّل المشتريات والاستهلاك يدوياً. يحوّل التطبيق الغرامات والكيلوغرامات إلى وحدة موحدة لحساب الرصيد.</p>
-<div class="subpanel">
-<h3>إضافة مادة جديدة</h3>
-<div class="row">
-<div class="field"><label>اسم المادة</label><input id="newMaterialName" maxlength="80" placeholder="مثلاً: زيت"></div>
-<div class="field" style="align-self:end"><button class="secondary" id="addMaterial">إضافة المادة</button></div>
-</div>
-</div>
-<div class="subpanel">
-<h3>تسجيل شراء</h3>
-<div class="field"><label>المادة</label><select id="purchaseMaterial"></select></div>
-<div class="field"><label>تاريخ الشراء</label><input type="date" id="purchaseDate"></div>
-<div class="field"><label>طريقة الشراء</label><select id="purchaseMode"><option value="package">بالعبوة</option><option value="bulk">بالكمية الإجمالية</option></select></div>
-<div id="packageFields">
-<div class="row">
-<div class="field"><label>عدد العبوات</label><input type="number" id="packageCount" min="1" step="1" value="1"></div>
-<div class="field"><label>وزن العبوة</label><input type="number" id="packageWeight" min="0.001" step="any" placeholder="مثلاً 50"></div>
-</div>
-<div class="field"><label>وحدة وزن العبوة</label><select id="packageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
-<div class="field"><label>ثمن العبوة الواحدة (DH)</label><input type="number" id="packagePrice" min="0" step="0.01"></div>
-</div>
-<div id="bulkFields" class="hidden">
-<div class="row">
-<div class="field"><label>الكمية الإجمالية</label><input type="number" id="bulkQuantity" min="0.001" step="any"></div>
-<div class="field"><label>الوحدة</label><select id="bulkUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
-</div>
-<div class="field"><label>الثمن الإجمالي (DH)</label><input type="number" id="bulkPrice" min="0" step="0.01"></div>
-</div>
-<button class="primary" id="savePurchase">حفظ المشتريات</button>
-</div>
-<div class="subpanel">
-<h3>تسجيل الاستهلاك اليومي</h3>
-<div class="field"><label>المادة</label><select id="usageMaterial"></select></div>
-<div class="row">
-<div class="field"><label>التاريخ</label><input type="date" id="usageDate"></div>
-<div class="field"><label>الكمية المستهلكة</label><input type="number" id="usageQuantity" min="0.001" step="any" placeholder="مثلاً 500"></div>
-</div>
-<div class="field"><label>الوحدة</label><select id="usageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div>
-<div class="field"><label>ملاحظة</label><input id="usageNote" placeholder="اختياري"></div>
-<button class="primary" id="saveUsage">حفظ الاستهلاك</button>
-</div>
-<h3>رصيد المواد</h3>
-<div id="materialStock" class="shop-list"><p class="muted">جارٍ تحميل المخزون...</p></div>
-<h3>آخر الحركات</h3>
-<div id="materialHistory" class="table-wrap"></div>
+<h2>المواد الأولية والمخزون</h2><p class="muted">سجّل المشتريات والاستهلاك يدوياً. يحوّل التطبيق الغرامات والكيلوغرامات إلى وحدة موحدة لحساب الرصيد.</p>
+<div class="subpanel"><h3>إضافة مادة جديدة</h3><div class="row"><div class="field"><label>اسم المادة</label><input id="newMaterialName" maxlength="80" placeholder="مثلاً: زيت"></div><div class="field" style="align-self:end"><button class="secondary" id="addMaterial">إضافة المادة</button></div></div></div>
+<div class="subpanel"><h3>تسجيل شراء</h3><div class="field"><label>المادة</label><select id="purchaseMaterial"></select></div><div class="field"><label>تاريخ الشراء</label><input type="date" id="purchaseDate"></div><div class="field"><label>طريقة الشراء</label><select id="purchaseMode"><option value="package">بالعبوة</option><option value="bulk">بالكمية الإجمالية</option></select></div>
+<div id="packageFields"><div class="row"><div class="field"><label>عدد العبوات</label><input type="number" id="packageCount" min="1" step="1" value="1"></div><div class="field"><label>وزن العبوة</label><input type="number" id="packageWeight" min="0.001" step="any" placeholder="مثلاً 50"></div></div><div class="field"><label>وحدة وزن العبوة</label><select id="packageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div><div class="field"><label>ثمن العبوة الواحدة (DH)</label><input type="number" id="packagePrice" min="0" step="0.01"></div></div>
+<div id="bulkFields" class="hidden"><div class="row"><div class="field"><label>الكمية الإجمالية</label><input type="number" id="bulkQuantity" min="0.001" step="any"></div><div class="field"><label>الوحدة</label><select id="bulkUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div></div><div class="field"><label>الثمن الإجمالي (DH)</label><input type="number" id="bulkPrice" min="0" step="0.01"></div></div>
+<button class="primary" id="savePurchase">حفظ المشتريات</button></div>
+<div class="subpanel"><h3>تسجيل الاستهلاك اليومي</h3><div class="field"><label>المادة</label><select id="usageMaterial"></select></div><div class="row"><div class="field"><label>التاريخ</label><input type="date" id="usageDate"></div><div class="field"><label>الكمية المستهلكة</label><input type="number" id="usageQuantity" min="0.001" step="any" placeholder="مثلاً 500"></div></div><div class="field"><label>الوحدة</label><select id="usageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div><div class="field"><label>ملاحظة</label><input id="usageNote" placeholder="اختياري"></div><button class="primary" id="saveUsage">حفظ الاستهلاك</button></div>
+<h3>رصيد المواد</h3><div id="materialStock" class="shop-list"><p class="muted">جارٍ تحميل المخزون...</p></div><h3>آخر الحركات</h3><div id="materialHistory" class="table-wrap"></div>
 </section>
-<section id="expenses" class="panel"><h2>المصاريف</h2><p>سيتم تطوير هذا القسم في المرحلة التالية.</p></section>
+
+<section id="expenses" class="panel">
+<h2>تسجيل المصاريف</h2>
+<p class="muted">سجّل المصروف ومبلغ ما تم دفعه، ويمكن تسجيل دفعات إضافية لاحقاً. يظهر المبلغ المتبقي بشكل مستقل.</p>
+<div class="subpanel">
+<h3>مصروف جديد</h3>
+<div class="field"><label>التاريخ</label><input type="date" id="expenseDate"></div>
+<div class="field"><label>نوع المصروف</label><select id="expenseCategory"><option value="electricity">الكهرباء</option><option value="water">الماء</option><option value="gas">الغاز</option><option value="maintenance">الصيانة</option><option value="transport">النقل</option><option value="repairs">الإصلاحات</option><option value="other">مصاريف أخرى</option></select></div>
+<div class="field"><label>تفاصيل المصروف / الجهة (اختياري)</label><input id="expenseDescription" maxlength="160" placeholder="مثلاً: فاتورة الكهرباء لشهر دجنبر"></div>
+<div class="row"><div class="field"><label>المبلغ الإجمالي (DH)</label><input type="number" id="expenseAmount" min="0.01" step="0.01"></div><div class="field"><label>المدفوع الآن (DH)</label><input type="number" id="expensePaid" min="0" step="0.01" value="0"></div></div>
+<button class="primary" id="saveExpense">حفظ المصروف</button>
+</div>
+<h3>المصاريف المسجلة</h3><div id="expenseSummary" class="summary"></div><div id="expenseList" class="shop-list"></div><div id="expenseLedger" class="subpanel hidden"></div>
+</section>
+
+<section id="workers" class="panel">
+<h2>إدارة العمال والأجور</h2>
+<p class="muted">لكل عامل حساب مستقل. احتساب الأجر هنا حسب أيام الحضور الفعلية: اليومي أجر اليوم، والأسبوعي يقسم على 7 أيام، والشهري يقسم على أيام الشهر. تأكد من ملاءمة طريقة الحساب للاتفاق مع العامل.</p>
+<div class="subpanel">
+<h3>إضافة عامل</h3><input type="hidden" id="workerEditId">
+<div class="field"><label>اسم العامل *</label><input id="workerName" maxlength="100" placeholder="اسم العامل"></div>
+<div class="row"><div class="field"><label>دورية الأجر</label><select id="workerCycle"><option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select></div><div class="field"><label>مبلغ الأجر المتفق عليه (DH)</label><input type="number" id="workerWage" min="0.01" step="0.01" placeholder="مثلاً 100"></div></div>
+<div class="actions"><button class="primary" id="saveWorker">حفظ العامل</button><button class="secondary" id="cancelWorkerEdit">إلغاء</button></div>
+</div>
+<div class="subpanel">
+<h3>تسجيل أيام العمل الفعلية</h3>
+<div class="field"><label>العامل</label><select id="attendanceWorker"></select></div>
+<div class="field"><label>اختر تاريخاً داخل الأسبوع (الاثنين إلى الأحد)</label><input type="date" id="attendanceWeek"></div>
+<div id="attendanceDays" class="day-grid"></div>
+<button class="primary" id="saveAttendance">حفظ أيام الحضور</button>
+<p class="muted">ضع علامة على الأيام التي عمل فيها العامل، وأزل العلامة عن أيام عدم العمل. يتم حفظ كل أسبوع بشكل مستقل.</p>
+</div>
+<div class="subpanel">
+<h3>تسجيل سلفة أو دفعة أجر</h3>
+<div class="field"><label>العامل</label><select id="workerTransactionSelect"></select></div>
+<div class="row"><div class="field"><label>نوع العملية</label><select id="workerTransactionType"><option value="advance">سلفة</option><option value="payment">دفعة أجر</option></select></div><div class="field"><label>التاريخ</label><input type="date" id="workerTransactionDate"></div></div>
+<div class="field"><label>المبلغ (DH)</label><input type="number" id="workerTransactionAmount" min="0.01" step="0.01"></div>
+<div class="field"><label>ملاحظة (اختياري)</label><input id="workerTransactionNote"></div>
+<button class="primary" id="saveWorkerTransaction">حفظ العملية</button>
+</div>
+<h3>العمال والحسابات</h3><div id="workerList" class="shop-list"></div><div id="workerLedger" class="subpanel hidden"></div>
+</section>
+
 <section id="reports" class="panel"><h2>التقارير</h2><p id="reportText">سيتم توسيع التقارير بعد إكمال وحدات الحساب.</p></section>
 <section id="backup" class="panel"><h2>النسخ الاحتياطي</h2><p>لم تُفعّل وظيفة النسخ الاحتياطي بعد. لا تعتمد على هذا الإصدار وحده لحفظ سجلاتك التجارية.</p></section>
 <section id="settings" class="panel">
-<h2>إعداد الأسعار</h2>
-<p class="muted">أدخل أسعار البيع للزبون العادي وأسعار أصحاب المحلات. تحفظ الأسعار مع كل عملية حتى لا تتغير العمليات القديمة عند تعديل السعر لاحقاً.</p>
-<div class="subpanel">
-<h3>أسعار الزبون العادي</h3>
-<div class="small-grid">
-<div class="field"><label>صغير (DH)</label><input type="number" id="retailSmall" min="0" step="0.01"></div>
-<div class="field"><label>متوسط (DH)</label><input type="number" id="retailMedium" min="0" step="0.01"></div>
-<div class="field"><label>كبير (DH)</label><input type="number" id="retailLarge" min="0" step="0.01"></div>
-</div>
-<h3>أسعار أصحاب المحلات</h3>
-<div class="small-grid">
-<div class="field"><label>صغير (DH)</label><input type="number" id="wholesaleSmall" min="0" step="0.01"></div>
-<div class="field"><label>متوسط (DH)</label><input type="number" id="wholesaleMedium" min="0" step="0.01"></div>
-<div class="field"><label>كبير (DH)</label><input type="number" id="wholesaleLarge" min="0" step="0.01"></div>
-</div>
-<button class="primary" id="savePrices">حفظ الأسعار</button>
-</div>
+<h2>إعداد الأسعار</h2><p class="muted">أدخل أسعار البيع للزبون العادي وأسعار أصحاب المحلات. تحفظ الأسعار مع كل عملية حتى لا تتغير العمليات القديمة عند تعديل السعر لاحقاً.</p>
+<div class="subpanel"><h3>أسعار الزبون العادي</h3><div class="small-grid"><div class="field"><label>صغير (DH)</label><input type="number" id="retailSmall" min="0" step="0.01"></div><div class="field"><label>متوسط (DH)</label><input type="number" id="retailMedium" min="0" step="0.01"></div><div class="field"><label>كبير (DH)</label><input type="number" id="retailLarge" min="0" step="0.01"></div></div>
+<h3>أسعار أصحاب المحلات</h3><div class="small-grid"><div class="field"><label>صغير (DH)</label><input type="number" id="wholesaleSmall" min="0" step="0.01"></div><div class="field"><label>متوسط (DH)</label><input type="number" id="wholesaleMedium" min="0" step="0.01"></div><div class="field"><label>كبير (DH)</label><input type="number" id="wholesaleLarge" min="0" step="0.01"></div></div><button class="primary" id="savePrices">حفظ الأسعار</button></div>
 </section>
-<p class="notice">تنبيه: البيانات تُحفظ محلياً على هذا الجهاز فقط. لا تحذف بيانات الموقع أو التطبيق. قبل استعمال التطبيق في العمل اليومي، اختبره وتأكد من إعداد الأسعار، واحتفظ بنسخ احتياطية خارج الهاتف عندما تتوفر وظيفة النسخ الاحتياطي.</p>
+<p class="notice">تنبيه: البيانات تُحفظ محلياً على هذا الجهاز فقط. لا تحذف بيانات الموقع أو التطبيق. احتفظ بنسخة احتياطية خارج الهاتف بانتظام عندما تتوفر وظيفة النسخ الاحتياطي.</p>
 </main>
 <footer>مخبزة تشبورت · تطوير تدريجي</footer>
 <script src="app.js"></script>
