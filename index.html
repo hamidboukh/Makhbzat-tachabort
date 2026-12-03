@@ -65,6 +65,10 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 
 
 .crud-modal{position:fixed;inset:0;z-index:9999;background:#20150fcc;display:flex;align-items:center;justify-content:center;padding:14px}.crud-modal.hidden{display:none}.crud-dialog{width:min(100%,560px);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0004}.crud-dialog h3{margin:0;font-size:17px}.crud-dialog .history-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}.crud-dialog label{font-size:13px;color:var(--muted);display:block}.crud-dialog input,.crud-dialog select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:white;margin-top:5px;color:var(--ink)}.crud-dialog .history-actions{position:sticky;bottom:0;background:white;padding-top:8px}@media(max-width:420px){.crud-dialog .history-edit-grid{grid-template-columns:1fr}}
+
+.report-output{margin-top:16px}.report-output h3{font-size:16px;margin:22px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--line)}.report-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}.report-metric{margin:0;padding:11px;box-shadow:none}.report-metric .value{font-size:18px;overflow-wrap:anywhere}.report-print-head{text-align:center;border-bottom:2px solid var(--brown);padding-bottom:10px}.report-print-head h2{margin:4px}.report-footnote{font-size:12px;line-height:1.8;color:var(--muted);margin-top:20px}
+@media print{body{background:#fff!important;color:#111!important}body>*{display:none!important}main{display:block!important;max-width:none!important;padding:0!important;margin:0!important}main>*:not(#reports){display:none!important}#reports{display:block!important;border:0!important;padding:0!important;margin:0!important}#reports>h2,#reports>.muted,.report-controls{display:none!important}#reportOutput{display:block!important;margin:0!important}.report-summary{grid-template-columns:repeat(3,1fr)!important}.report-metric{break-inside:avoid;border:1px solid #ccc!important}.report-output h3{break-after:avoid}table{min-width:0!important;width:100%!important;font-size:10px!important}th,td{white-space:normal!important;padding:5px!important;border:1px solid #ddd!important}.table-wrap{overflow:visible!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
 </style>
 </head>
 <body>
@@ -194,7 +198,17 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <h3>العمال والحسابات</h3><div id="workerList" class="shop-list"></div><div id="workerLedger" class="subpanel hidden"></div>
 </section>
 
-<section id="reports" class="panel"><h2>التقارير</h2><p id="reportText">سيتم توسيع التقارير بعد إكمال وحدات الحساب.</p></section>
+<section id="reports" class="panel">
+<h2>التقارير</h2>
+<p class="muted">تقارير مبنية على السجلات المحفوظة على هذا الجهاز. اختر الفترة ثم أنشئ التقرير.</p>
+<div class="subpanel report-controls">
+<div class="field"><label for="reportPreset">الفترة</label><select id="reportPreset"><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="month" selected>هذا الشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option></select></div>
+<div class="row"><div class="field"><label for="reportStart">من تاريخ</label><input type="date" id="reportStart"></div><div class="field"><label for="reportEnd">إلى تاريخ</label><input type="date" id="reportEnd"></div></div>
+<div class="actions"><button class="primary" id="generateReport">إنشاء التقرير</button><button class="secondary" id="printReport">🖨️ طباعة / حفظ PDF</button></div>
+<p class="muted">الفترة المختارة: <strong id="reportPeriodLabel">—</strong></p>
+</div>
+<div id="reportOutput" class="report-output"></div>
+</section>
 <section id="backup" class="panel"><h2>النسخ الاحتياطي</h2><p>لم تُفعّل وظيفة النسخ الاحتياطي بعد. لا تعتمد على هذا الإصدار وحده لحفظ سجلاتك التجارية.</p></section>
 <section id="settings" class="panel">
 <h2>إعداد الأسعار</h2><p class="muted">أدخل أسعار البيع للزبون العادي وأسعار أصحاب المحلات. تحفظ الأسعار مع كل عملية حتى لا تتغير العمليات القديمة عند تعديل السعر لاحقاً.</p>
@@ -206,4 +220,5 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <footer>مخبزة تشبورت · تطوير تدريجي</footer>
 <script src="app.js"></script>
 <script src="crud.js"></script>
+<script src="reports.js"></script>
 </body></html>
