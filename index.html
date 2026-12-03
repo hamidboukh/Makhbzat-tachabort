@@ -47,6 +47,22 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 .day-option{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .day-option input{width:20px;height:20px;accent-color:var(--brown)}
 @media(max-width:420px){.small-grid{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}}
+
+.history-panel{margin-top:16px}
+.history-panel h3{margin:0 0 10px;font-size:16px}
+.history-list{display:grid;gap:9px}
+.history-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px}
+.history-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.history-card-title{font-weight:750}
+.history-meta{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.7}
+.history-actions{display:flex;gap:7px;margin-top:10px}
+.history-actions button{flex:1}
+.history-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.history-edit-grid label{font-size:12px;color:var(--muted);display:block}
+.history-edit-grid input,.history-edit-grid select{width:100%;min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;background:white;margin-top:4px}
+.history-empty{font-size:13px;color:var(--muted);padding:8px 2px}
+@media(max-width:360px){.history-edit-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -76,6 +92,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label>حجم الخبز</label><select id="pSize"><option>صغير</option><option>متوسط</option><option>كبير</option></select></div>
 <div class="field"><label>عدد الأرغفة المنتجة</label><input type="number" min="0" step="1" id="pQty" placeholder="مثلاً 300"></div>
 <div class="actions"><button class="primary" id="saveProduction">حفظ الإنتاج</button></div>
+<div id="productionHistory" class="subpanel history-panel"><h3>سجل الإنتاج</h3><div class="history-list">جارٍ تحميل السجلات...</div></div>
 </section>
 <section id="sales" class="panel">
 <h2>تسجيل مبيعات الزبائن العاديين</h2>
@@ -84,6 +101,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label>العدد المباع</label><input type="number" min="0" step="1" id="sQty" placeholder="مثلاً 100"></div>
 <div class="field"><label>ثمن الوحدة بالدرهم</label><input type="number" min="0" step="0.01" id="sPrice" placeholder="أدخل السعر"></div>
 <div class="actions"><button class="primary" id="saveSale">حفظ المبيعات</button></div>
+<div id="salesHistory" class="subpanel history-panel"><h3>سجل المبيعات اليومية</h3><div class="history-list">جارٍ تحميل السجلات...</div></div>
 </section>
 <section id="shops" class="panel">
 <h2>إدارة أصحاب المحلات</h2>
@@ -185,4 +203,5 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 </main>
 <footer>مخبزة تشبورت · تطوير تدريجي</footer>
 <script src="app.js"></script>
+<script src="crud.js"></script>
 </body></html>
