@@ -69,6 +69,15 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 .report-output{margin-top:16px}.report-output h3{font-size:16px;margin:22px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--line)}.report-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}.report-metric{margin:0;padding:11px;box-shadow:none}.report-metric .value{font-size:18px;overflow-wrap:anywhere}.report-print-head{text-align:center;border-bottom:2px solid var(--brown);padding-bottom:10px}.report-print-head h2{margin:4px}.report-footnote{font-size:12px;line-height:1.8;color:var(--muted);margin-top:20px}
 @media print{body{background:#fff!important;color:#111!important}body>*{display:none!important}main{display:block!important;max-width:none!important;padding:0!important;margin:0!important}main>*:not(#reports){display:none!important}#reports{display:block!important;border:0!important;padding:0!important;margin:0!important}#reports>h2,#reports>.muted,.report-controls{display:none!important}#reportOutput{display:block!important;margin:0!important}.report-summary{grid-template-columns:repeat(3,1fr)!important}.report-metric{break-inside:avoid;border:1px solid #ccc!important}.report-output h3{break-after:avoid}table{min-width:0!important;width:100%!important;font-size:10px!important}th,td{white-space:normal!important;padding:5px!important;border:1px solid #ddd!important}.table-wrap{overflow:visible!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
+
+@media print {
+ body.print-shop-report * { visibility:hidden !important; }
+ body.print-shop-report #shopReportOutput, body.print-shop-report #shopReportOutput * { visibility:visible !important; }
+ body.print-shop-report #shopReportOutput { position:absolute; left:0; top:0; width:100%; }
+ .shop-pdf-page { break-after:page; page-break-after:always; }
+ .shop-pdf-page:last-child { break-after:auto; page-break-after:auto; }
+}
+.page-break { break-after:page; page-break-after:always; }
 </style>
 </head>
 <body>
@@ -129,6 +138,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label>متوسط</label><input type="number" id="shopQtyMedium" min="0" step="1" value="0"></div>
 <div class="field"><label>كبير</label><input type="number" id="shopQtyLarge" min="0" step="1" value="0"></div>
 </div>
+<div class="small-grid"><div class="field"><label>ثمن الصغير للمحل (DH)</label><input type="number" id="shopPriceSmall" min="0" step="0.01" value="0"></div><div class="field"><label>ثمن المتوسط للمحل (DH)</label><input type="number" id="shopPriceMedium" min="0" step="0.01" value="0"></div><div class="field"><label>ثمن الكبير للمحل (DH)</label><input type="number" id="shopPriceLarge" min="0" step="0.01" value="0"></div></div>
 <div class="total-line">المجموع: <span id="shopSaleTotal">0.00</span> DH</div>
 <div class="field"><label>المبلغ المؤدى الآن (اتركه 0 إذا لم يدفع)</label><input type="number" id="shopImmediatePayment" min="0" step="0.01" value="0"></div>
 <div class="field"><label>طريقة الدفع إذا أدى الآن</label><select id="shopImmediateMethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="other">أخرى</option></select></div>
@@ -153,6 +163,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div id="bulkFields" class="hidden"><div class="row"><div class="field"><label>الكمية الإجمالية</label><input type="number" id="bulkQuantity" min="0.001" step="any"></div><div class="field"><label>الوحدة</label><select id="bulkUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div></div><div class="field"><label>الثمن الإجمالي (DH)</label><input type="number" id="bulkPrice" min="0" step="0.01"></div></div>
 <button class="primary" id="savePurchase">حفظ المشتريات</button></div>
 <div class="subpanel"><h3>تسجيل الاستهلاك اليومي</h3><div class="field"><label>المادة</label><select id="usageMaterial"></select></div><div class="row"><div class="field"><label>التاريخ</label><input type="date" id="usageDate"></div><div class="field"><label>الكمية المستهلكة</label><input type="number" id="usageQuantity" min="0.001" step="any" placeholder="مثلاً 500"></div></div><div class="field"><label>الوحدة</label><select id="usageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div><div class="field"><label>ملاحظة</label><input id="usageNote" placeholder="اختياري"></div><button class="primary" id="saveUsage">حفظ الاستهلاك</button></div>
+<div class="subpanel"><h3>تصحيح كمية المخزون</h3><p class="muted">استعمل هذه الخانة لتصحيح الرصيد الحالي مباشرة. أدخل الكمية الصحيحة التي يجب أن تظهر في المخزون، وسيُسجّل التطبيق فرق التصحيح دون تغيير سجلات المشتريات والاستهلاك.</p><div class="field"><label>المادة</label><select id="adjustMaterial"></select></div><div class="row"><div class="field"><label>الرصيد الصحيح الجديد</label><input type="number" id="adjustQuantity" min="0.001" step="any" placeholder="مثلاً 200"></div><div class="field"><label>الوحدة</label><select id="adjustUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div></div><div class="field"><label>التاريخ</label><input type="date" id="adjustDate"></div><div class="field"><label>سبب التصحيح</label><input id="adjustReason" placeholder="مثلاً: تصحيح إدخال كمية الدقيق"></div><button class="primary" id="saveStockAdjustment">حفظ تصحيح المخزون</button></div>
 <h3>رصيد المواد</h3><div id="materialStock" class="shop-list"><p class="muted">جارٍ تحميل المخزون...</p></div><h3>آخر الحركات</h3><div id="materialHistory" class="table-wrap"></div>
 </section>
 
@@ -205,7 +216,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <div class="field"><label for="reportPreset">الفترة</label><select id="reportPreset"><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="month" selected>هذا الشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option></select></div>
 <div class="row"><div class="field"><label for="reportStart">من تاريخ</label><input type="date" id="reportStart"></div><div class="field"><label for="reportEnd">إلى تاريخ</label><input type="date" id="reportEnd"></div></div>
 <div class="actions"><button class="primary" id="generateReport">إنشاء التقرير</button><button class="secondary" id="printReport">🖨️ طباعة / حفظ PDF</button></div>
-<p class="muted">الفترة المختارة: <strong id="reportPeriodLabel">—</strong></p>
+<p class="muted">الفترة المختارة: <strong id="reportPeriodLabel">—</strong></p><hr><h3>تقارير المحلات بصيغة PDF</h3><div class="field"><label>اختر المحل للتقرير الأسبوعي أو الشهري</label><select id="shopReportSelect"><option value="">— جميع المحلات —</option></select></div><div class="actions"><button class="secondary" id="generateShopReport">إنشاء تقرير المحل</button><button class="secondary" id="printShopReport">طباعة / حفظ تقرير المحل PDF</button></div><div id="shopReportOutput" class="report-output"></div>
 </div>
 <div id="reportOutput" class="report-output"></div>
 </section>

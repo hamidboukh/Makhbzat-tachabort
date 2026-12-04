@@ -13,7 +13,7 @@
  async function buildReport(){
   const start=$('reportStart').value,end=$('reportEnd').value;
   if(!start||!end||start>end){alert('تحقق من تاريخ البداية والنهاية.');return;}
-  const names=['production','sales','shopSales','shopPayments','expenses','expensePayments','materials','materialPurchases','materialUsages','workers','workerAttendance','workerAdvances','workerPayments','shops'];
+  const names=['production','sales','shopSales','shopPayments','expenses','expensePayments','materials','materialPurchases','materialUsages','stockAdjustments','workers','workerAttendance','workerAdvances','workerPayments','shops'];
   const data={};await Promise.all(names.map(async n=>data[n]=await allRecords(n)));
   const pick=(key)=>data[key].filter(x=>inRange(x.date,start,end));
   const prod=pick('production'),retail=pick('sales'),ss=pick('shopSales'),sp=pick('shopPayments'),ex=pick('expenses'),ep=pick('expensePayments'),purchases=pick('materialPurchases'),usages=pick('materialUsages'),attendance=pick('workerAttendance').filter(x=>x.present),advances=pick('workerAdvances'),workerPays=pick('workerPayments');
@@ -30,14 +30,16 @@
   const currentShopDebt=sum(data.shopSales,x=>x.total)-sum(data.shopPayments,x=>x.amount);
   const currentExpenseDebt=sum(data.expenses,x=>x.amount)-sum(data.expenses,x=>x.initialPaid)-sum(data.expensePayments,x=>x.amount);
   const currentWorkerAccounts=(()=>{const earnedAll=data.workerAttendance.filter(x=>x.present).reduce((s,a)=>{const w=Number(a.wage)||0;if(a.cycle==='weekly')return s+w/7;if(a.cycle==='monthly'){const [y,m]=String(a.date).split('-').map(Number);return s+w/(new Date(y,m,0).getDate()||30);}return s+w;},0);return earnedAll-sum(data.workerAdvances,x=>x.amount)-sum(data.workerPayments,x=>x.amount);})();
-  const purchaseQty=sum(purchases,x=>x.quantityGrams),usageQty=sum(usages,x=>x.quantityGrams);
+  const adjustments=data.stockAdjustments||[];const purchaseQty=sum(purchases,x=>x.quantityGrams),usageQty=sum(usages,x=>x.quantityGrams);
   const cashIn=retailRevenue+shopCollected;
   const cashOut=expensePaid+materialCost+sum(advances,x=>x.amount)+sum(workerPays,x=>x.amount);
-  const materialRows=data.materials.filter(m=>m.active!==false).map(m=>{const bought=sum(data.materialPurchases.filter(x=>x.materialId===m.id),x=>x.quantityGrams),used=sum(data.materialUsages.filter(x=>x.materialId===m.id),x=>x.quantityGrams);return `<tr><td>${esc(m.name)}</td><td>${(bought/1000).toFixed(3)} كغ</td><td>${(used/1000).toFixed(3)} كغ</td><td>${((bought-used)/1000).toFixed(3)} كغ</td></tr>`;});
+  const materialRows=data.materials.filter(m=>m.active!==false).map(m=>{const bought=sum(data.materialPurchases.filter(x=>x.materialId===m.id),x=>x.quantityGrams),used=sum(data.materialUsages.filter(x=>x.materialId===m.id),x=>x.quantityGrams),adj=sum(adjustments.filter(x=>x.materialId===m.id),x=>x.deltaGrams);return `<tr><td>${esc(m.name)}</td><td>${(bought/1000).toFixed(3)} كغ</td><td>${(used/1000).toFixed(3)} كغ</td><td>${(adj/1000).toFixed(3)} كغ</td><td>${((bought-used+adj)/1000).toFixed(3)} كغ</td></tr>`;});
   const shopList=[...data.shops].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
   const shopsForReport=shopList.length?shopList:[...new Map(ss.map(x=>[x.shopId,{id:x.shopId,name:x.shopName||'محل غير معروف'}])).values()];
   const shopQtyRows=shopsForReport.map(shop=>{const records=ss.filter(x=>String(x.shopId)===String(shop.id));const small=sum(records,x=>x.qty?.small),medium=sum(records,x=>x.qty?.medium),large=sum(records,x=>x.qty?.large);return {name:shop.name||shop.shopName||'—',small,medium,large,total:small+medium+large};});
   const shopQtyGrand={small:sum(shopQtyRows,x=>x.small),medium:sum(shopQtyRows,x=>x.medium),large:sum(shopQtyRows,x=>x.large),total:sum(shopQtyRows,x=>x.total)};
+  const shopFinancialRows=shopsForReport.map(shop=>{const records=ss.filter(x=>String(x.shopId)===String(shop.id));const payments=sp.filter(x=>String(x.shopId)===String(shop.id));const charged=sum(records,x=>x.total),collected=sum(payments,x=>x.amount);return {name:shop.name||shop.shopName||'—',charged,collected,balance:sum(data.shopSales.filter(x=>String(x.shopId)===String(shop.id)),x=>x.total)-sum(data.shopPayments.filter(x=>String(x.shopId)===String(shop.id)),x=>x.amount)};});
+  const shopFinancialTable=table(['المحل','مبيعات الفترة','دفعات الفترة','الرصيد الحالي المتبقي'],shopFinancialRows.map(x=>`<tr><td>${esc(x.name)}</td><td>${money(x.charged)} DH</td><td>${money(x.collected)} DH</td><td>${money(x.balance)} DH</td></tr>`));
   const shopQtyTable=table(['المحل','خبز صغير','خبز متوسط','خبز كبير','المجموع'],[...shopQtyRows.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.small}</td><td>${x.medium}</td><td>${x.large}</td><td><strong>${x.total}</strong></td></tr>`),`<tr class="report-total-row"><th>مجموع جميع المحلات</th><th>${shopQtyGrand.small}</th><th>${shopQtyGrand.medium}</th><th>${shopQtyGrand.large}</th><th>${shopQtyGrand.total}</th></tr>`]);
   const reportPreset=$('reportPreset').value;
   const shopQtyHeading=reportPreset==='week'?'تقرير الخبز المستلم لكل محل — الأسبوع من الاثنين إلى الأحد':'تفصيل الخبز المستلم حسب المحل خلال الفترة';
@@ -47,17 +49,41 @@
   <h3>الإنتاج حسب الحجم</h3>${table(['الحجم','الكمية'],['small','medium','large'].map((k,i)=>`<tr><td>${['صغير','متوسط','كبير'][i]}</td><td>${sum(prod,x=>x.size===k?x.qty:0)}</td></tr>`))}
   <h3>المبيعات العادية</h3>${table(['التاريخ','الحجم','الكمية','الثمن','المجموع'],retail.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(({small:'صغير',medium:'متوسط',large:'كبير'})[x.size]||x.size)}</td><td>${Number(x.qty)||0}</td><td>${money(x.price)} DH</td><td>${money(x.total??(x.qty*x.price))} DH</td></tr>`))}
   <h3>${shopQtyHeading}</h3><p>الكميات محسوبة من عمليات تسليم الخبز المسجلة لكل محل خلال الفترة، ولا تعتمد على الدفعات المالية.</p>${shopQtyTable}
+  <h3>الحساب المالي لجميع المحلات</h3>${shopFinancialTable}
   <h3>مبيعات المحلات ودفعاتها</h3>${table(['التاريخ','المحل','المبيعات','المبلغ المؤدى مباشرة'],ss.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.shopName)}</td><td>${money(x.total)} DH</td><td>${money(x.paidImmediately)} DH</td></tr>`))}${table(['التاريخ','المحل','الدفعة'],sp.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.shopName)}</td><td>${money(x.amount)} DH</td></tr>`))}
   <h3>المصاريف ودفعاتها</h3>${table(['التاريخ','النوع','التفاصيل','المبلغ'],ex.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.categoryLabel||x.category)}</td><td>${esc(x.description||'—')}</td><td>${money(x.amount)} DH</td></tr>`))}${table(['تاريخ الدفعة','رقم المصروف','المبلغ'],ep.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.expenseId)}</td><td>${money(x.amount)} DH</td></tr>`))}
-  <h3>المخزون حسب المادة (الرصيد الحالي)</h3>${table(['المادة','المشتريات','الاستهلاك','الرصيد'],materialRows)}
+  <h3>المخزون حسب المادة (الرصيد الحالي)</h3>${table(['المادة','المشتريات','الاستهلاك','التسويات','الرصيد'],materialRows)}
   <h3>العمال خلال الفترة</h3>${table(['العامل','أيام الحضور','الأجر المكتسب'],data.workers.map(w=>{const a=attendance.filter(x=>x.workerId===w.id);const earned=a.reduce((s,x)=>{const v=Number(x.wage)||0;if(x.cycle==='weekly')return s+v/7;if(x.cycle==='monthly'){const [y,m]=String(x.date).split('-').map(Number);return s+v/(new Date(y,m,0).getDate()||30);}return s+v;},0);return `<tr><td>${esc(w.name)}</td><td>${a.length}</td><td>${money(earned)} DH</td></tr>`;}))}
   <h3>الأرصدة الحالية (كل الفترات)</h3><div class="summary report-summary">${metric('ديون المحلات الحالية',`${money(currentShopDebt)} DH`)}${metric('المصاريف المتبقية حالياً',`${money(currentExpenseDebt)} DH`)}${metric('رصيد حسابات العمال الحالي',`${money(currentWorkerAccounts)} DH`,'المكتسب الكلي حسب الحضور ناقص السلف والدفعات')}</div>
   <p class="report-footnote">ملاحظة: التقرير يعتمد على السجلات الموجودة على هذا الجهاز. المبيعات المسجلة للمحلات تمثل مبالغ مستحقة، أما الدفعات فتمثل التحصيل. لا يعتبر الفرق النقدي ربحاً صافياً أو قائمة محاسبية معتمدة.</p>`;
   $('reportOutput').innerHTML=report;$('reportOutput').classList.remove('hidden');$('reportPeriodLabel').textContent=`${start} — ${end}`;
  }
+
+ async function renderShopReport(){
+  const start=$('reportStart').value,end=$('reportEnd').value,shopId=$('shopReportSelect').value;
+  if(!start||!end||start>end){alert('تحقق من الفترة.');return;}
+  const [shops,sales,payments]=await Promise.all([allRecords('shops'),allRecords('shopSales'),allRecords('shopPayments')]);
+  const selected=shopId?shops.filter(x=>String(x.id)===String(shopId)):shops;
+  if(!selected.length){alert('لا توجد محلات مسجلة.');return;}
+  const docs=selected.map(shop=>{
+   const ss=sales.filter(x=>String(x.shopId)===String(shop.id)&&inRange(x.date,start,end));
+   const ps=payments.filter(x=>String(x.shopId)===String(shop.id)&&inRange(x.date,start,end));
+   const qty={small:sum(ss,x=>x.qty?.small),medium:sum(ss,x=>x.qty?.medium),large:sum(ss,x=>x.qty?.large)};
+   const amount=sum(ss,x=>x.total),paid=sum(ps,x=>x.amount);
+   const allDue=sum(sales.filter(x=>String(x.shopId)===String(shop.id)),x=>x.total)-sum(payments.filter(x=>String(x.shopId)===String(shop.id)),x=>x.amount);
+   const rows=ss.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`<tr><td>${esc(x.date)}</td><td>${x.qty?.small||0}</td><td>${x.qty?.medium||0}</td><td>${x.qty?.large||0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td>${money(x.total)} DH</td></tr>`).join('');
+   return `<section class="shop-pdf-page"><div class="report-print-head"><h2>مخبزة تشبورت — كشف حساب المحل</h2><h3>${esc(shop.name)}</h3><p>الفترة: ${esc(start)} إلى ${esc(end)}</p></div><div class="summary report-summary">${metric('الخبز الصغير',qty.small)}${metric('الخبز المتوسط',qty.medium)}${metric('الخبز الكبير',qty.large)}${metric('إجمالي المبيعات',money(amount)+' DH')}${metric('الدفعات خلال الفترة',money(paid)+' DH')}${metric('الدين الحالي',money(allDue)+' DH')}</div><h3>تفاصيل تسليم الخبز</h3>${table(['التاريخ','صغير','متوسط','كبير','الأسعار (صغير/متوسط/كبير)','المجموع'],rows?rows:[`<tr><td colspan="6">لا توجد عمليات خلال الفترة.</td></tr>`])}<h3>الدفعات خلال الفترة</h3>${table(['التاريخ','المبلغ','الطريقة'],ps.map(x=>`<tr><td>${esc(x.date)}</td><td>${money(x.amount)} DH</td><td>${esc(x.method||'—')}</td></tr>`))}</section>`;
+  });
+  $('shopReportOutput').innerHTML=docs.join('<div class="page-break"></div>');$('shopReportOutput').classList.remove('hidden');
+ }
+ $('generateShopReport').addEventListener('click',()=>renderShopReport().catch(e=>{console.error(e);alert('تعذر إعداد تقرير المحل.');}));
+ $('printShopReport').addEventListener('click',()=>{if(!$('shopReportOutput').innerHTML.trim())return alert('أنشئ تقرير المحل أولاً.');const all=$('shopReportSelect').value==='';const pages=$('shopReportOutput').querySelectorAll('.shop-pdf-page');if(all&&pages.length>1){alert('لطباعة ملف مستقل لكل محل، اختر المحل ثم اطبع تقريره.');return;}window.print();});
+ $('printAllShopReports').addEventListener('click',async()=>{if(!$('shopReportSelect').value){await renderShopReport();alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');}else{alert('اختر "جميع المحلات" أولاً.');}});
+ document.querySelector('.tile[data-panel="reports"]').addEventListener('click',async()=>{const sel=$('shopReportSelect');if(sel&&!sel.options.length){const shops=await allRecords('shops');sel.innerHTML='<option value="">— جميع المحلات —</option>'+shops.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');}});
+
  $('reportPreset').addEventListener('change',()=>{if($('reportPreset').value==='custom')return;const r=rangeFor($('reportPreset').value);$('reportStart').value=r.start;$('reportEnd').value=r.end;});
  $('generateReport').addEventListener('click',()=>buildReport().catch(e=>{console.error(e);alert('تعذر إعداد التقرير. تحقق من بيانات التطبيق ثم أعد المحاولة.');}));
  $('printReport').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())return alert('أنشئ التقرير أولاً.');window.print();});
  document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())buildReport().catch(console.error);});
- const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;
+ const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;allRecords('shops').then(shops=>{$('shopReportSelect').innerHTML='<option value="">— جميع المحلات —</option>'+shops.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');}).catch(console.error);
 })();
