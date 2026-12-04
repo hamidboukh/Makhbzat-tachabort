@@ -62,9 +62,12 @@
  async function renderShopReport(){
   const start=$('reportStart').value,end=$('reportEnd').value,shopId=$('shopReportSelect').value;
   if(!start||!end||start>end){alert('تحقق من الفترة.');return;}
-  const [shops,sales,payments]=await Promise.all([allRecords('shops'),allRecords('shopSales'),allRecords('shopPayments')]);
+  const [storedShops,sales,payments]=await Promise.all([allRecords('shops'),allRecords('shopSales'),allRecords('shopPayments')]);
+  // احتياطياً: إذا كانت قائمة المحلات الرئيسية فارغة أو لم تُحمّل بعد، استخرج أسماء المحلات من سجلات التسليم والدفعات.
+  const inferred=[...new Map([...sales,...payments].filter(x=>x.shopId!==undefined&&x.shopId!==null).map(x=>[String(x.shopId),{id:x.shopId,name:x.shopName||'محل'}])).values()];
+  const shops=storedShops.length?storedShops:inferred;
   const selected=shopId?shops.filter(x=>String(x.id)===String(shopId)):shops;
-  if(!selected.length){alert('لا توجد محلات مسجلة.');return;}
+  if(!selected.length){alert('لم يتم العثور على محلات. تحقق من تسجيل المحلات في قسم أصحاب المحلات.');return;}
   const docs=selected.map(shop=>{
    const ss=sales.filter(x=>String(x.shopId)===String(shop.id)&&inRange(x.date,start,end));
    const ps=payments.filter(x=>String(x.shopId)===String(shop.id)&&inRange(x.date,start,end));
@@ -76,14 +79,23 @@
   });
   $('shopReportOutput').innerHTML=docs.join('<div class="page-break"></div>');$('shopReportOutput').classList.remove('hidden');
  }
- $('generateShopReport').addEventListener('click',()=>renderShopReport().catch(e=>{console.error(e);alert('تعذر إعداد تقرير المحل.');}));
+ $('generateShopReport').addEventListener('click',async()=>{try{await populateShopReportSelect();await renderShopReport();}catch(e){console.error(e);alert('تعذر إعداد تقرير المحل.');}});
  $('printShopReport').addEventListener('click',()=>{if(!$('shopReportOutput').innerHTML.trim())return alert('أنشئ تقرير المحل أولاً.');const all=$('shopReportSelect').value==='';const pages=$('shopReportOutput').querySelectorAll('.shop-pdf-page');if(all&&pages.length>1){alert('لطباعة ملف مستقل لكل محل، اختر المحل ثم اطبع تقريره.');return;}window.print();});
  $('printAllShopReports').addEventListener('click',async()=>{if(!$('shopReportSelect').value){await renderShopReport();alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');}else{alert('اختر "جميع المحلات" أولاً.');}});
- document.querySelector('.tile[data-panel="reports"]').addEventListener('click',async()=>{const sel=$('shopReportSelect');if(sel&&!sel.options.length){const shops=await allRecords('shops');sel.innerHTML='<option value="">— جميع المحلات —</option>'+shops.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');}});
+ async function populateShopReportSelect(){
+  const sel=$('shopReportSelect');if(!sel)return;
+  const previous=sel.value;
+  const [shops,sales,payments]=await Promise.all([allRecords('shops'),allRecords('shopSales'),allRecords('shopPayments')]);
+  const inferred=[...new Map([...sales,...payments].filter(x=>x.shopId!==undefined&&x.shopId!==null).map(x=>[String(x.shopId),{id:x.shopId,name:x.shopName||'محل'}])).values()];
+  const list=shops.length?shops:inferred;
+  sel.innerHTML='<option value="">— جميع المحلات —</option>'+list.map(x=>`<option value="${x.id}">${esc(x.name||x.shopName||('محل '+x.id))}</option>`).join('');
+  if(previous&&list.some(x=>String(x.id)===String(previous)))sel.value=previous;
+ }
+ document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>populateShopReportSelect().catch(e=>{console.error(e);alert('تعذر تحميل قائمة المحلات.');}));
 
  $('reportPreset').addEventListener('change',()=>{if($('reportPreset').value==='custom')return;const r=rangeFor($('reportPreset').value);$('reportStart').value=r.start;$('reportEnd').value=r.end;});
  $('generateReport').addEventListener('click',()=>buildReport().catch(e=>{console.error(e);alert('تعذر إعداد التقرير. تحقق من بيانات التطبيق ثم أعد المحاولة.');}));
  $('printReport').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())return alert('أنشئ التقرير أولاً.');window.print();});
  document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())buildReport().catch(console.error);});
- const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;allRecords('shops').then(shops=>{$('shopReportSelect').innerHTML='<option value="">— جميع المحلات —</option>'+shops.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');}).catch(console.error);
+ const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;populateShopReportSelect().catch(console.error);
 })();
