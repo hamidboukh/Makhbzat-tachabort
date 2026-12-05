@@ -108,6 +108,7 @@
     if($('shopLedger')&&!$('shopLedger').classList.contains('hidden')){const sid=Number($('shopLedger').dataset.shopId);if(sid&&typeof showLedger==='function')await showLedger(sid);}
     if($('workerLedger')&&!$('workerLedger').classList.contains('hidden')){const wid=Number($('workerLedger').dataset.workerId);if(wid&&typeof showWorkerLedger==='function')await showWorkerLedger(wid);}
     if($('expenseLedger')&&!$('expenseLedger').classList.contains('hidden')){const eid=Number($('expenseLedger').dataset.expenseId);if(eid&&typeof showExpenseLedger==='function')await showExpenseLedger(eid);}
+    document.dispatchEvent(new Event("data-updated"));
   }
   document.addEventListener("click",async e=>{
     const b=e.target.closest("[data-crud-store][data-crud-id]");if(!b||busy)return;

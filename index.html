@@ -97,6 +97,8 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
  <button class="tile" data-panel="materials"><span>🌾</span>المواد الأولية</button>
  <button class="tile" data-panel="expenses"><span>💰</span>المصاريف</button>
  <button class="tile" data-panel="workers"><span>👷</span>العمال والأجور</button>
+ <button class="tile" data-panel="productionWaste"><span>🥖</span>الإنتاج والتالف</button>
+ <button class="tile" data-panel="netProfit"><span>📈</span>الربح الصافي</button>
  <button class="tile" data-panel="reports"><span>📊</span>التقارير</button>
  <button class="tile" data-panel="backup"><span>🛡️</span>النسخ الاحتياطي</button>
  <button class="tile" data-panel="settings"><span>⚙️</span>الإعدادات والأسعار</button>
@@ -209,6 +211,27 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <h3>العمال والحسابات</h3><div id="workerList" class="shop-list"></div><div id="workerLedger" class="subpanel hidden"></div>
 </section>
 
+
+<section id="productionWaste" class="panel">
+<h2>الإنتاج والتالف</h2>
+<p class="muted">يُحسب التالف تلقائياً: الإنتاج ناقص مبيعات الزبائن وتسليمات المحلات، حسب التاريخ وحجم الخبز.</p>
+<div class="subpanel">
+<div class="field"><label for="pwPreset">الفترة</label><select id="pwPreset"><option value="day" selected>اليوم</option><option value="week">هذا الأسبوع</option><option value="month">هذا الشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option></select></div>
+<div class="row"><div class="field"><label for="pwStart">من تاريخ</label><input type="date" id="pwStart"></div><div class="field"><label for="pwEnd">إلى تاريخ</label><input type="date" id="pwEnd"></div></div>
+<button class="primary" id="pwGenerate">عرض الإنتاج والتالف</button>
+</div>
+<div id="pwOutput" class="report-output"></div>
+</section>
+<section id="netProfit" class="panel">
+<h2>الربح الصافي التقديري</h2>
+<p class="muted">الحساب حسب السجلات المسجلة خلال الفترة، وليس رصيد الصندوق أو الدفعات المحصلة.</p>
+<div class="subpanel">
+<div class="field"><label for="profitPreset">الفترة</label><select id="profitPreset"><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="month" selected>هذا الشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option></select></div>
+<div class="row"><div class="field"><label for="profitStart">من تاريخ</label><input type="date" id="profitStart"></div><div class="field"><label for="profitEnd">إلى تاريخ</label><input type="date" id="profitEnd"></div></div>
+<button class="primary" id="profitGenerate">حساب الربح الصافي</button>
+</div>
+<div id="profitOutput" class="report-output"></div>
+</section>
 <section id="reports" class="panel">
 <h2>التقارير</h2>
 <p class="muted">تقارير مبنية على السجلات المحفوظة على هذا الجهاز. اختر الفترة ثم أنشئ التقرير.</p>
