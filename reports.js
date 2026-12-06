@@ -13,10 +13,10 @@
  async function buildReport(){
   const start=$('reportStart').value,end=$('reportEnd').value;
   if(!start||!end||start>end){alert('تحقق من تاريخ البداية والنهاية.');return;}
-  const names=['production','sales','shopSales','shopPayments','expenses','expensePayments','materials','materialPurchases','materialUsages','stockAdjustments','workers','workerAttendance','workerAdvances','workerPayments','shops'];
+  const names=['production','sales','shopSales','shopPayments','expenses','expensePayments','materials','materialPurchases','materialUsages','stockAdjustments','workers','workerAttendance','workerAdvances','workerPayments','payments','shops'];
   const data={};await Promise.all(names.map(async n=>data[n]=await allRecords(n)));
   const pick=(key)=>data[key].filter(x=>inRange(x.date,start,end));
-  const prod=pick('production'),retail=pick('sales'),ss=pick('shopSales'),sp=pick('shopPayments'),ex=pick('expenses'),ep=pick('expensePayments'),purchases=pick('materialPurchases'),usages=pick('materialUsages'),attendance=pick('workerAttendance').filter(x=>x.present),advances=pick('workerAdvances'),workerPays=pick('workerPayments');
+  const prod=pick('production'),retail=pick('sales'),ss=pick('shopSales'),sp=pick('shopPayments'),ex=pick('expenses'),ep=pick('expensePayments'),purchases=pick('materialPurchases'),usages=pick('materialUsages'),attendance=pick('workerAttendance').filter(x=>x.present),advances=pick('workerAdvances'),workerPays=pick('workerPayments'),unifiedPays=pick('payments');
   const retailRevenue=sum(retail,x=>x.total??(Number(x.qty)*Number(x.price)));
   const shopRevenue=sum(ss,x=>x.total);
   const shopCollected=sum(sp,x=>x.amount);
@@ -32,7 +32,7 @@
   const currentWorkerAccounts=(()=>{const earnedAll=data.workerAttendance.filter(x=>x.present).reduce((s,a)=>{const w=Number(a.wage)||0;if(a.cycle==='weekly')return s+w/7;if(a.cycle==='monthly'){const [y,m]=String(a.date).split('-').map(Number);return s+w/(new Date(y,m,0).getDate()||30);}return s+w;},0);return earnedAll-sum(data.workerAdvances,x=>x.amount)-sum(data.workerPayments,x=>x.amount);})();
   const adjustments=data.stockAdjustments||[];const purchaseQty=sum(purchases,x=>x.quantityGrams),usageQty=sum(usages,x=>x.quantityGrams);
   const cashIn=retailRevenue+shopCollected;
-  const cashOut=expensePaid+materialCost+sum(advances,x=>x.amount)+sum(workerPays,x=>x.amount);
+  const cashOut=expensePaid+sum(unifiedPays,x=>x.type==="supplier"?x.amount:0)+sum(advances,x=>x.amount)+sum(workerPays,x=>x.amount);
   const materialRows=data.materials.filter(m=>m.active!==false).map(m=>{const bought=sum(data.materialPurchases.filter(x=>x.materialId===m.id),x=>x.quantityGrams),used=sum(data.materialUsages.filter(x=>x.materialId===m.id),x=>x.quantityGrams),adj=sum(adjustments.filter(x=>x.materialId===m.id),x=>x.deltaGrams);return `<tr><td>${esc(m.name)}</td><td>${(bought/1000).toFixed(3)} كغ</td><td>${(used/1000).toFixed(3)} كغ</td><td>${(adj/1000).toFixed(3)} كغ</td><td>${((bought-used+adj)/1000).toFixed(3)} كغ</td></tr>`;});
   const shopList=[...data.shops].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
   const shopsForReport=shopList.length?shopList:[...new Map(ss.map(x=>[x.shopId,{id:x.shopId,name:x.shopName||'محل غير معروف'}])).values()];
@@ -45,7 +45,7 @@
   const shopQtyHeading=reportPreset==='week'?'تقرير الخبز المستلم لكل محل — الأسبوع من الاثنين إلى الأحد':'تفصيل الخبز المستلم حسب المحل خلال الفترة';
   const report=`<div class="report-print-head"><h2>مخبزة تشبورت — تقرير النشاط</h2><p>الفترة: ${esc(start)} إلى ${esc(end)} · تاريخ الإنشاء: ${dateNow()}</p></div>
   <h3>ملخص النشاط</h3><div class="summary report-summary">${metric('كمية الإنتاج',`${productionQty} قطعة`)}${metric('المبيعات العادية',`${money(retailRevenue)} DH`,`${retailQty} قطعة`)}${metric('مبيعات المحلات المسجلة',`${money(shopRevenue)} DH`,`${shopQty} قطعة`)}${metric('مبالغ المحلات المحصلة خلال الفترة',`${money(shopCollected)} DH`)}${metric('المصاريف المسجلة',`${money(expenseValue)} DH`)}${metric('المدفوع من المصاريف خلال الفترة',`${money(expensePaid)} DH`)}${metric('مشتريات المواد',`${money(materialCost)} DH`,`${(purchaseQty/1000).toFixed(3)} كغ`)}${metric('استهلاك المواد',`${(usageQty/1000).toFixed(3)} كغ`)}${metric('أجور مكتسبة حسب الحضور',`${money(earnedByAttendance)} DH`,`${attendance.length} يوم حضور`)}${metric('السلف خلال الفترة',`${money(sum(advances,x=>x.amount))} DH`)}${metric('دفعات أجور خلال الفترة',`${money(sum(workerPays,x=>x.amount))} DH`)}</div>
-  <h3>حركة النقد خلال الفترة (مؤشر تقريبي)</h3><div class="summary report-summary">${metric('المتحصلات المسجلة',`${money(cashIn)} DH`,'المبيعات العادية + دفعات المحلات')}${metric('المدفوعات المسجلة',`${money(cashOut)} DH`,'المصاريف المدفوعة + مشتريات المواد + سلف ودفعات الأجور')}${metric('الفرق النقدي المسجل',`${money(cashIn-cashOut)} DH`,'ليس ربحاً صافياً ولا يشمل كل التسويات المحتملة')}</div>
+  <h3>حركة النقد خلال الفترة (مؤشر تقريبي)</h3><div class="summary report-summary">${metric('المتحصلات المسجلة',`${money(cashIn)} DH`,'المبيعات العادية + دفعات المحلات')}${metric('المدفوعات المسجلة',`${money(cashOut)} DH`,'دفعات الموردين + المصاريف المدفوعة + سلف ودفعات الأجور')}${metric('الفرق النقدي المسجل',`${money(cashIn-cashOut)} DH`,'ليس ربحاً صافياً ولا يشمل كل التسويات المحتملة')}</div>
   <h3>الإنتاج حسب الحجم</h3>${table(['الحجم','الكمية'],['small','medium','large'].map((k,i)=>`<tr><td>${['صغير','متوسط','كبير'][i]}</td><td>${sum(prod,x=>x.size===k?x.qty:0)}</td></tr>`))}
   <h3>المبيعات العادية</h3>${table(['التاريخ','الحجم','الكمية','الثمن','المجموع'],retail.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(({small:'صغير',medium:'متوسط',large:'كبير'})[x.size]||x.size)}</td><td>${Number(x.qty)||0}</td><td>${money(x.price)} DH</td><td>${money(x.total??(x.qty*x.price))} DH</td></tr>`))}
   <h3>${shopQtyHeading}</h3><p>الكميات محسوبة من عمليات تسليم الخبز المسجلة لكل محل خلال الفترة، ولا تعتمد على الدفعات المالية.</p>${shopQtyTable}

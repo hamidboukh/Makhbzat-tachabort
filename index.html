@@ -97,6 +97,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
  <button class="tile" data-panel="materials"><span>🌾</span>المواد الأولية</button>
  <button class="tile" data-panel="expenses"><span>💰</span>المصاريف</button>
  <button class="tile" data-panel="workers"><span>👷</span>العمال والأجور</button>
+ <button class="tile" data-panel="payments"><span>💳</span>المدفوعات</button>
  <button class="tile" data-panel="productionWaste"><span>🥖</span>الإنتاج والتالف</button>
  <button class="tile" data-panel="netProfit"><span>📈</span>الربح الصافي</button>
  <button class="tile" data-panel="reports"><span>📊</span>التقارير</button>
@@ -160,7 +161,7 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 <section id="materials" class="panel">
 <h2>المواد الأولية والمخزون</h2><p class="muted">سجّل المشتريات والاستهلاك يدوياً. يحوّل التطبيق الغرامات والكيلوغرامات إلى وحدة موحدة لحساب الرصيد.</p>
 <div class="subpanel"><h3>إضافة مادة جديدة</h3><div class="row"><div class="field"><label>اسم المادة</label><input id="newMaterialName" maxlength="80" placeholder="مثلاً: زيت"></div><div class="field" style="align-self:end"><button class="secondary" id="addMaterial">إضافة المادة</button></div></div></div>
-<div class="subpanel"><h3>تسجيل شراء</h3><div class="field"><label>المادة</label><select id="purchaseMaterial"></select></div><div class="field"><label>تاريخ الشراء</label><input type="date" id="purchaseDate"></div><div class="field"><label>طريقة الشراء</label><select id="purchaseMode"><option value="package">بالعبوة</option><option value="bulk">بالكمية الإجمالية</option></select></div>
+<div class="subpanel"><h3>تسجيل شراء</h3><div class="field"><label>المادة</label><select id="purchaseMaterial"></select></div><div class="field"><label>تاريخ الشراء</label><input type="date" id="purchaseDate"></div><div class="field"><label>المورد (اختياري لربط الفاتورة بحسابه)</label><select id="purchaseSupplier"><option value="">— بدون تحديد مورد —</option></select></div><div class="field"><label>طريقة الشراء</label><select id="purchaseMode"><option value="package">بالعبوة</option><option value="bulk">بالكمية الإجمالية</option></select></div>
 <div id="packageFields"><div class="row"><div class="field"><label>عدد العبوات</label><input type="number" id="packageCount" min="1" step="1" value="1"></div><div class="field"><label>وزن العبوة</label><input type="number" id="packageWeight" min="0.001" step="any" placeholder="مثلاً 50"></div></div><div class="field"><label>وحدة وزن العبوة</label><select id="packageUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div><div class="field"><label>ثمن العبوة الواحدة (DH)</label><input type="number" id="packagePrice" min="0" step="0.01"></div></div>
 <div id="bulkFields" class="hidden"><div class="row"><div class="field"><label>الكمية الإجمالية</label><input type="number" id="bulkQuantity" min="0.001" step="any"></div><div class="field"><label>الوحدة</label><select id="bulkUnit"><option value="kg">كيلوغرام</option><option value="g">غرام</option></select></div></div><div class="field"><label>الثمن الإجمالي (DH)</label><input type="number" id="bulkPrice" min="0" step="0.01"></div></div>
 <button class="primary" id="savePurchase">حفظ المشتريات</button></div>
@@ -212,6 +213,42 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 </section>
 
 
+<section id="payments" class="panel">
+<h2>المدفوعات الموحدة</h2>
+<p class="muted">سجل الموردين والالتزامات والمدفوعات في مكان واحد. تُربط مصاريف التشغيل بالربح الصافي، أما دفعات الموردين والعمال فتُسجل كتسوية نقدية ولا تخصم مرة ثانية من تكلفة المواد أو الأجور.</p>
+<div class="subpanel">
+<h3>إضافة جهة أو اختيار جديد</h3>
+<div class="row">
+ <div class="field"><label>اسم الجهة أو المصروف</label><input id="paymentItemName" maxlength="100" placeholder="مثلاً: مورد الدقيق أو وقود الدراجة"></div>
+ <div class="field"><label>نوع الحساب</label><select id="paymentItemType"><option value="supplier">مورد مواد أولية</option><option value="worker">عامل</option><option value="expense">مصروف تشغيلي</option><option value="other">مصروف آخر</option></select></div>
+</div>
+<div class="field hidden" id="paymentWorkerLinkWrap"><label>ربط بالعامل المسجل</label><select id="paymentWorkerLink"><option value="">— اختر العامل —</option></select></div>
+<button class="primary" id="addPaymentItem">إضافة الاختيار</button>
+<div id="paymentItemsList" class="shop-list"></div>
+</div>
+<div class="subpanel">
+<h3>تسجيل مبلغ مستحق</h3>
+<p class="muted">أدخل قيمة الفاتورة أو الالتزام أولاً حتى يستطيع التطبيق حساب المتبقي بعد كل دفعة. بالنسبة للعمال، تُستخرج المستحقات من الحضور والأجور المسجلة في قسم العمال.</p>
+<div class="field"><label>الجهة</label><select id="obligationItem"><option value="">— اختر الجهة —</option></select></div>
+<div class="row"><div class="field"><label>تاريخ الاستحقاق</label><input type="date" id="obligationDate"></div><div class="field"><label>المبلغ المستحق (DH)</label><input type="number" id="obligationAmount" min="0.01" step="0.01"></div></div>
+<div class="field"><label>التفاصيل</label><input id="obligationNote" maxlength="180" placeholder="مثلاً: فاتورة شهر دجنبر"></div>
+<button class="primary" id="saveObligation">حفظ المبلغ المستحق</button>
+</div>
+<div class="subpanel">
+<h3>تسجيل دفعة</h3>
+<div class="field"><label>الجهة</label><select id="unifiedPaymentItem"><option value="">— اختر الجهة —</option></select></div>
+<div class="row"><div class="field"><label>تاريخ الدفع</label><input type="date" id="unifiedPaymentDate"></div><div class="field"><label>المبلغ المدفوع (DH)</label><input type="number" id="unifiedPaymentAmount" min="0.01" step="0.01"></div></div>
+<div class="field"><label>طريقة الدفع</label><select id="unifiedPaymentMethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="other">أخرى</option></select></div>
+<div class="field"><label>ملاحظة</label><input id="unifiedPaymentNote" maxlength="180" placeholder="اختياري"></div>
+<button class="primary" id="saveUnifiedPayment">حفظ الدفعة</button>
+</div>
+<div class="subpanel">
+<h3>ملخص الحسابات وسجل الحركات</h3>
+<div id="paymentSummary" class="summary"></div>
+<div id="paymentAccounts" class="shop-list"></div>
+<div id="paymentLedger" class="subpanel hidden"></div>
+</div>
+</section>
 <section id="productionWaste" class="panel">
 <h2>الإنتاج والتالف</h2>
 <p class="muted">يُحسب التالف تلقائياً: الإنتاج ناقص مبيعات الزبائن وتسليمات المحلات، حسب التاريخ وحجم الخبز.</p>

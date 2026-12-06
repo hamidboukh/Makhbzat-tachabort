@@ -63,16 +63,22 @@
       if(store==="materialPurchases"){
         requireDate(0);u.date=val(0);u.mode=val(1);if(u.mode==="package"){const count=n(2),weight=n(3),price=n(5);if(!Number.isInteger(count)||count<=0||weight<=0||price<0||!Number.isFinite(weight+price))throw Error("تحقق من عدد العبوات والوزن والثمن.");u.packageCount=count;u.packageWeight=weight;u.packageUnit=val(4);u.packagePrice=price;u.quantityGrams=count*weight*(u.packageUnit==="kg"?1000:1);u.totalCost=count*price;}else{const q=n(6),price=n(8);if(q<=0||price<0||!Number.isFinite(q+price))throw Error("تحقق من الكمية والثمن.");u.bulkQuantity=q;u.bulkUnit=val(7);u.quantityGrams=q*(u.bulkUnit==="kg"?1000:1);u.totalCost=price;}
         const [usages,purchases,adjustments]=await Promise.all([allRecords("materialUsages"),allRecords("materialPurchases"),allRecords("stockAdjustments")]);const adjusted=adjustments.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.deltaGrams||0),0);const bought=purchases.filter(x=>x.materialId===r.materialId&&x.id!==id).reduce((s,x)=>s+x.quantityGrams,0)+u.quantityGrams;const used=usages.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+x.quantityGrams,0);if(bought+adjusted<used-.0001)throw Error("لا يمكن تقليل المشتريات إلى أقل من الكمية المستهلكة بالفعل بعد احتساب تسويات المخزون.");
+        const linked=(await allRecords("paymentObligations")).find(x=>x.sourcePurchaseId===id);if(linked){const [obs,pays]=await Promise.all([allRecords("paymentObligations"),allRecords("payments")]);const due=obs.filter(x=>x.itemId===linked.itemId&&x.id!==linked.id).reduce((s,x)=>s+Number(x.amount||0),0)+u.totalCost;const paid=pays.filter(x=>x.itemId===linked.itemId).reduce((s,x)=>s+Number(x.amount||0),0);if(paid>due+.0001)throw Error("لا يمكن تخفيض قيمة الشراء لأن دفعات المورد ستتجاوز مجموع مستحقاته.");}
       }
       if(store==="materialUsages"){requireDate(0);u.date=val(0);const q=n(1);requireAmount(q,.000001);u.enteredQuantity=q;u.unit=val(2);u.note=val(3).trim();u.quantityGrams=q*(u.unit==="kg"?1000:1);const [purchases,usages,adjustments]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages"),allRecords("stockAdjustments")]);const adjusted=adjustments.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.deltaGrams||0),0);const bought=purchases.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+x.quantityGrams,0),other=usages.filter(x=>x.materialId===r.materialId&&x.id!==id).reduce((s,x)=>s+x.quantityGrams,0);if(other+u.quantityGrams>bought+adjusted+.0001)throw Error("الكمية تتجاوز المخزون المتاح.");}
       if(store==="stockAdjustments"){requireDate(0);u.date=val(0);u.deltaGrams=n(1);if(!Number.isFinite(u.deltaGrams)||Math.abs(u.deltaGrams)<.000001)throw Error("أدخل فرق كمية غير صفري.");u.reason=val(2).trim();if(!u.reason)throw Error("سبب التصحيح مطلوب.");const [purchases,usages,adjustments]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages"),allRecords("stockAdjustments")]);const base=purchases.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.quantityGrams||0),0)-usages.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.quantityGrams||0),0)+adjustments.filter(x=>x.materialId===r.materialId&&x.id!==id).reduce((s,x)=>s+Number(x.deltaGrams||0),0);if(base+u.deltaGrams<-.0001)throw Error("لا يمكن أن يصبح رصيد المخزون سالباً.");}
-      if(store==="expenses"){requireDate(0);u.date=val(0);u.category=val(1);u.categoryLabel=({electricity:"الكهرباء",water:"الماء",gas:"الغاز",maintenance:"الصيانة",transport:"النقل",repairs:"الإصلاحات",other:"مصاريف أخرى"})[u.category];u.description=val(2).trim();u.amount=n(3);u.initialPaid=n(4);requireAmount(u.amount,.01);requireAmount(u.initialPaid,0);const ps=await allRecords("expensePayments"),extra=ps.filter(x=>x.expenseId===id).reduce((s,x)=>s+x.amount,0);if(u.initialPaid+extra>u.amount+.0001)throw Error("المدفوع المسجل يتجاوز المبلغ الإجمالي الجديد.");}
+      if(store==="expenses"){requireDate(0);u.date=val(0);u.category=val(1);u.categoryLabel=(r.paymentItemId&&u.category==="other")?r.categoryLabel:({electricity:"الكهرباء",water:"الماء",gas:"الغاز",maintenance:"الصيانة",transport:"النقل",repairs:"الإصلاحات",other:"مصاريف أخرى"})[u.category];u.description=val(2).trim();u.amount=n(3);u.initialPaid=n(4);requireAmount(u.amount,.01);requireAmount(u.initialPaid,0);const ps=await allRecords("expensePayments"),extra=ps.filter(x=>x.expenseId===id).reduce((s,x)=>s+x.amount,0);if(u.initialPaid+extra>u.amount+.0001)throw Error("المدفوع المسجل يتجاوز المبلغ الإجمالي الجديد.");}
       if(store==="expensePayments"){requireDate(0);u.date=val(0);u.amount=n(1);requireAmount(u.amount,.01);u.note=val(2).trim();const expenses=await allRecords("expenses"),payments=await allRecords("expensePayments"),expense=expenses.find(x=>x.id===r.expenseId);const others=payments.filter(x=>x.expenseId===r.expenseId&&x.id!==id).reduce((s,x)=>s+x.amount,0);if(!expense||Number(expense.initialPaid||0)+others+u.amount>expense.amount+.0001)throw Error("الدفعات تتجاوز المبلغ المتبقي للمصروف.");}
       if(store==="workers"){u.name=val(0).trim();if(!u.name)throw Error("اسم العامل مطلوب.");u.cycle=val(1);u.wage=n(2);requireAmount(u.wage,.01);}
       if(store==="workerAttendance"){requireDate(0);u.date=val(0);u.cycle=val(1);u.wage=n(2);requireAmount(u.wage,.01);const all=await allRecords("workerAttendance");if(all.some(x=>x.id!==id&&x.workerId===r.workerId&&x.date===u.date))throw Error("يوجد حضور مسجل لهذا العامل في التاريخ نفسه.");}
       if(store==="workerAdvances"||store==="workerPayments"){requireDate(0);u.date=val(0);u.amount=n(1);requireAmount(u.amount,.01);u.note=val(2).trim();}
       if(store==="settings"){const vals=values.map(Number);if(vals.some(x=>!Number.isFinite(x)||x<0))throw Error("تحقق من الأسعار.");u.retail={small:vals[0],medium:vals[1],large:vals[2]};u.wholesale={small:vals[3],medium:vals[4],large:vals[5]};u.updatedAt=new Date().toISOString();}
-      u.updatedAt=new Date().toISOString();await putRecord(store,u);closeModal();await refreshEverything();alert("تم حفظ التعديل بنجاح.");
+      u.updatedAt=new Date().toISOString();await putRecord(store,u);
+      if(store==="expenses"&&r.paymentObligationId){const o=await getRecord("paymentObligations",r.paymentObligationId);if(o)await putRecord("paymentObligations",{...o,date:u.date,amount:u.amount,note:u.description||o.note});}
+      if(store==="materialPurchases"){const os=await allRecords("paymentObligations"),o=os.find(x=>x.sourcePurchaseId===id);if(o)await putRecord("paymentObligations",{...o,date:u.date,amount:u.totalCost,note:"شراء "+(u.materialName||"مادة أولية")});}
+      if(store==="expensePayments"&&r.unifiedPaymentId){const p=await getRecord("payments",r.unifiedPaymentId);if(p)await putRecord("payments",{...p,date:u.date,amount:u.amount,note:u.note,updatedAt:new Date().toISOString()});}
+      if(store==="workerPayments"&&r.unifiedPayment){const ps=await allRecords("payments"),p=ps.find(x=>x.workerPaymentId===id);if(p)await putRecord("payments",{...p,date:u.date,amount:u.amount,note:u.note,updatedAt:new Date().toISOString()});}
+      closeModal();await refreshEverything();alert("تم حفظ التعديل بنجاح.");
     }catch(e){alert(e.message||"تعذر حفظ التعديل.");}
     finally{busy=false;if($("crudModalSave"))$("crudModalSave").disabled=false;}
   }
@@ -88,6 +94,8 @@
       const [sales,payments]=await Promise.all([allRecords("shopSales"),allRecords("shopPayments")]);const remainingSales=sales.filter(x=>x.shopId===r.shopId&&x.id!==id).reduce((s,x)=>s+Number(x.total||0),0);const paid=payments.filter(x=>x.shopId===r.shopId).reduce((s,x)=>s+Number(x.amount||0),0);if(paid>remainingSales+.0001)return alert("لا يمكن حذف عملية البيع لأنها ستجعل مجموع الدفعات أكبر من إجمالي المبيعات المسجلة لهذا المحل.");
     }
     if(store==="materialPurchases"){
+      const linkedObligations=(await allRecords("paymentObligations")).filter(x=>x.sourcePurchaseId===id);
+      if(linkedObligations.length){const allPayments=await allRecords("payments");const itemId=linkedObligations[0].itemId;const allObligations=await allRecords("paymentObligations");const remainingDue=allObligations.filter(x=>x.itemId===itemId&&x.id!==linkedObligations[0].id).reduce((s,x)=>s+Number(x.amount||0),0);const paid=allPayments.filter(x=>x.itemId===itemId).reduce((s,x)=>s+Number(x.amount||0),0);if(paid>remainingDue+.0001)return alert("لا يمكن حذف هذه المشتريات لأن دفعات المورد المسجلة ستتجاوز مستحقاته المتبقية.");}
       const [purchases,usages,adjustments]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages"),allRecords("stockAdjustments")]);const adjusted=adjustments.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.deltaGrams||0),0);const remaining=purchases.filter(x=>x.materialId===r.materialId&&x.id!==id).reduce((s,x)=>s+Number(x.quantityGrams||0),0);const used=usages.filter(x=>x.materialId===r.materialId).reduce((s,x)=>s+Number(x.quantityGrams||0),0);if(remaining+adjusted<used-.0001)return alert("لا يمكن حذف هذه المشتريات لأنها ستجعل الاستهلاك أكبر من المخزون المتاح بعد التسويات.");
     }
     if(store==="stockAdjustments"){
@@ -96,7 +104,12 @@
       if(balance<-.0001)return alert("لا يمكن حذف هذا التصحيح لأنه سيجعل رصيد المخزون سالباً.");
     }
     if(!confirm("هل تريد حذف هذا السجل نهائياً؟ لا يمكن التراجع عن الحذف."))return;
-    await deleteRecord(store,id);await refreshEverything();
+    await deleteRecord(store,id);
+    if(store==="expenses"&&r.paymentObligationId)await deleteRecord("paymentObligations",r.paymentObligationId);
+    if(store==="materialPurchases"){const os=await allRecords("paymentObligations");for(const o of os.filter(x=>x.sourcePurchaseId===id))await deleteRecord("paymentObligations",o.id);}
+    if(store==="expensePayments"&&r.unifiedPaymentId)await deleteRecord("payments",r.unifiedPaymentId);
+    if(store==="workerPayments"&&r.unifiedPayment){const ps=await allRecords("payments"),p=ps.find(x=>x.workerPaymentId===id);if(p)await deleteRecord("payments",p.id);}
+    await refreshEverything();
   }
   async function refreshEverything(){
     if(typeof refresh==="function")await refresh();
@@ -104,6 +117,7 @@
     if(typeof refreshMaterials==="function")await refreshMaterials();
     if(typeof refreshExpenses==="function")await refreshExpenses();
     if(typeof refreshWorkers==="function")await refreshWorkers();
+    if(typeof refreshPayments==="function")await refreshPayments();
     if(typeof loadPrices==="function")await loadPrices();else if(typeof refreshSettingsHistory==="function")await refreshSettingsHistory();
     if($('shopLedger')&&!$('shopLedger').classList.contains('hidden')){const sid=Number($('shopLedger').dataset.shopId);if(sid&&typeof showLedger==='function')await showLedger(sid);}
     if($('workerLedger')&&!$('workerLedger').classList.contains('hidden')){const wid=Number($('workerLedger').dataset.workerId);if(wid&&typeof showWorkerLedger==='function')await showWorkerLedger(wid);}
