@@ -27,23 +27,6 @@
   const retailQty=sum(retail,x=>x.qty);
   const shopQty=ss.reduce((s,x)=>s+sum(Object.values(x.qty||{}),n=>n),0);
   const earnedByAttendance=attendance.reduce((s,a)=>{const wage=Number(a.wage)||0;if(a.cycle==='weekly')return s+wage/7;if(a.cycle==='monthly'){const [y,m]=String(a.date).split('-').map(Number);return s+wage/(new Date(y,m,0).getDate()||30);}return s+wage;},0);
-  // حساب الربح حسب تكلفة المواد المستهلكة، وليس قيمة المشتريات أو الدفعات النقدية.
-  // هذه هي نفس القاعدة المستعملة في قسم الربح الصافي داخل التطبيق.
-  let consumedMaterialCost=0,unpricedUsageGrams=0;
-  for(const use of usages){
-   const prior=purchases.filter(p=>String(p.materialId)===String(use.materialId)&&p.date<=use.date);
-   const boughtGrams=sum(prior,p=>p.quantityGrams);
-   const boughtCost=sum(prior,p=>p.totalCost);
-   const usedGrams=Number(use.quantityGrams)||0;
-   if(boughtGrams>0)consumedMaterialCost+=usedGrams*(boughtCost/boughtGrams);
-   else unpricedUsageGrams+=usedGrams;
-  }
-  const laborCost=earnedByAttendance;
-  const totalRevenue=retailRevenue+shopRevenue;
-  const totalOperatingCosts=consumedMaterialCost+expenseValue+laborCost;
-  const estimatedNetProfit=totalRevenue-totalOperatingCosts;
-  const profitMargin=totalRevenue>0?(estimatedNetProfit/totalRevenue)*100:0;
-
   const currentShopDebt=sum(data.shopSales,x=>x.total)-sum(data.shopPayments,x=>x.amount);
   const currentExpenseDebt=sum(data.expenses,x=>x.amount)-sum(data.expenses,x=>x.initialPaid)-sum(data.expensePayments,x=>x.amount);
   const currentWorkerAccounts=(()=>{const earnedAll=data.workerAttendance.filter(x=>x.present).reduce((s,a)=>{const w=Number(a.wage)||0;if(a.cycle==='weekly')return s+w/7;if(a.cycle==='monthly'){const [y,m]=String(a.date).split('-').map(Number);return s+w/(new Date(y,m,0).getDate()||30);}return s+w;},0);return earnedAll-sum(data.workerAdvances,x=>x.amount)-sum(data.workerPayments,x=>x.amount);})();
@@ -62,21 +45,6 @@
   const shopQtyHeading=reportPreset==='week'?'تقرير الخبز المستلم لكل محل — الأسبوع من الاثنين إلى الأحد':'تفصيل الخبز المستلم حسب المحل خلال الفترة';
   const report=`<div class="report-print-head"><h2>مخبزة تشبورت — تقرير النشاط</h2><p>الفترة: ${esc(start)} إلى ${esc(end)} · تاريخ الإنشاء: ${dateNow()}</p></div>
   <h3>ملخص النشاط</h3><div class="summary report-summary">${metric('كمية الإنتاج',`${productionQty} قطعة`)}${metric('المبيعات العادية',`${money(retailRevenue)} DH`,`${retailQty} قطعة`)}${metric('مبيعات المحلات المسجلة',`${money(shopRevenue)} DH`,`${shopQty} قطعة`)}${metric('مبالغ المحلات المحصلة خلال الفترة',`${money(shopCollected)} DH`)}${metric('المصاريف المسجلة',`${money(expenseValue)} DH`)}${metric('المدفوع من المصاريف خلال الفترة',`${money(expensePaid)} DH`)}${metric('مشتريات المواد',`${money(materialCost)} DH`,`${(purchaseQty/1000).toFixed(3)} كغ`)}${metric('استهلاك المواد',`${(usageQty/1000).toFixed(3)} كغ`)}${metric('أجور مكتسبة حسب الحضور',`${money(earnedByAttendance)} DH`,`${attendance.length} يوم حضور`)}${metric('السلف خلال الفترة',`${money(sum(advances,x=>x.amount))} DH`)}${metric('دفعات أجور خلال الفترة',`${money(sum(workerPays,x=>x.amount))} DH`)}</div>
-  <h3>الملخص المالي والربح الصافي التقديري</h3>
-  <div class="summary report-summary">
-   ${metric('مجموع المداخيل',`${money(totalRevenue)} DH`,'مبيعات الزبائن + مبيعات المحلات المسجلة')}
-   ${metric('تكلفة المواد المستهلكة',`${money(consumedMaterialCost)} DH`,'بحسب متوسط سعر الشراء المرجح')}
-   ${metric('المصاريف التشغيلية',`${money(expenseValue)} DH`,'قيمة المصاريف المسجلة خلال الفترة')}
-   ${metric('الأجور المكتسبة',`${money(laborCost)} DH`,'محسوبة حسب أيام الحضور')}
-   ${metric('مجموع التكاليف',`${money(totalOperatingCosts)} DH`)}
-   ${metric('هامش الربح',`${money(profitMargin)}%`)}
-  </div>
-  <div class="card report-metric" style="margin-top:10px;border:1px solid var(--line)">
-   <small>الربح الصافي التقديري للفترة</small>
-   <div class="value ${estimatedNetProfit<0?'balance':'paid'}">${money(estimatedNetProfit)} DH</div>
-  </div>
-  ${unpricedUsageGrams?`<p class="balance">تنبيه: ${money(unpricedUsageGrams)} غرام من المواد المستهلكة لم تتوفر لها مشتريات سابقة مسجلة بتاريخ الاستهلاك؛ لذلك لم تدخل تكلفتها في حساب الربح، وقد يكون الربح الظاهر أعلى من الحقيقي.</p>`:''}
-  <p class="muted">طريقة الحساب: المداخيل المسجلة للمبيعات ناقص تكلفة المواد المستهلكة والمصاريف المسجلة والأجور المكتسبة حسب الحضور. لا تُخصم دفعات الموردين أو المصاريف أو الأجور مرة ثانية؛ لأنها تسديدات لالتزامات وليست تكاليف جديدة. الربح تقديري ويتأثر باكتمال تسجيل المشتريات والمخزون والمصاريف والحضور.</p>
   <h3>حركة النقد خلال الفترة (مؤشر تقريبي)</h3><div class="summary report-summary">${metric('المتحصلات المسجلة',`${money(cashIn)} DH`,'المبيعات العادية + دفعات المحلات')}${metric('المدفوعات المسجلة',`${money(cashOut)} DH`,'دفعات الموردين + المصاريف المدفوعة + سلف ودفعات الأجور')}${metric('الفرق النقدي المسجل',`${money(cashIn-cashOut)} DH`,'ليس ربحاً صافياً ولا يشمل كل التسويات المحتملة')}</div>
   <h3>الإنتاج حسب الحجم</h3>${table(['الحجم','الكمية'],['small','medium','large'].map((k,i)=>`<tr><td>${['صغير','متوسط','كبير'][i]}</td><td>${sum(prod,x=>x.size===k?x.qty:0)}</td></tr>`))}
   <h3>المبيعات العادية</h3>${table(['التاريخ','الحجم','الكمية','الثمن','المجموع'],retail.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(({small:'صغير',medium:'متوسط',large:'كبير'})[x.size]||x.size)}</td><td>${Number(x.qty)||0}</td><td>${money(x.price)} DH</td><td>${money(x.total??(x.qty*x.price))} DH</td></tr>`))}
@@ -113,7 +81,8 @@
  }
  $('generateShopReport').addEventListener('click',async()=>{try{await populateShopReportSelect();await renderShopReport();}catch(e){console.error(e);alert('تعذر إعداد تقرير المحل.');}});
  $('printShopReport').addEventListener('click',()=>{if(!$('shopReportOutput').innerHTML.trim())return alert('أنشئ تقرير المحل أولاً.');const all=$('shopReportSelect').value==='';const pages=$('shopReportOutput').querySelectorAll('.shop-pdf-page');if(all&&pages.length>1){alert('لطباعة ملف مستقل لكل محل، اختر المحل ثم اطبع تقريره.');return;}window.print();});
- $('printAllShopReports').addEventListener('click',async()=>{if(!$('shopReportSelect').value){await renderShopReport();alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');}else{alert('اختر "جميع المحلات" أولاً.');}});
+ const printAllShopReportsButton=$('printAllShopReports');
+ if(printAllShopReportsButton)printAllShopReportsButton.addEventListener('click',async()=>{if(!$('shopReportSelect').value){await renderShopReport();alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');}else{alert('اختر "جميع المحلات" أولاً.');}});
  async function populateShopReportSelect(){
   const sel=$('shopReportSelect');if(!sel)return;
   const previous=sel.value;
