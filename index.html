@@ -73,7 +73,9 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 @media print {
  body.print-shop-report * { visibility:hidden !important; }
  body.print-shop-report #shopReportOutput, body.print-shop-report #shopReportOutput * { visibility:visible !important; }
- body.print-shop-report #shopReportOutput { position:absolute; left:0; top:0; width:100%; }
+ body.print-shop-report #shopReportOutput { position:absolute; left:0; top:0; width:100%; display:block!important; }
+ body.print-shop-report #reportOutput { display:none!important; }
+ body.print-shop-report .report-controls { display:none!important; }
  .shop-pdf-page { break-after:page; page-break-after:always; }
  .shop-pdf-page:last-child { break-after:auto; page-break-after:auto; }
 }

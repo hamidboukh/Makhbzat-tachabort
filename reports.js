@@ -112,7 +112,16 @@
   $('shopReportOutput').innerHTML=docs.join('<div class="page-break"></div>');$('shopReportOutput').classList.remove('hidden');
  }
  $('generateShopReport').addEventListener('click',async()=>{try{await populateShopReportSelect();await renderShopReport();}catch(e){console.error(e);alert('تعذر إعداد تقرير المحل.');}});
- $('printShopReport').addEventListener('click',()=>{if(!$('shopReportOutput').innerHTML.trim())return alert('أنشئ تقرير المحل أولاً.');const all=$('shopReportSelect').value==='';const pages=$('shopReportOutput').querySelectorAll('.shop-pdf-page');if(all&&pages.length>1){alert('لطباعة ملف مستقل لكل محل، اختر المحل ثم اطبع تقريره.');return;}window.print();});
+ $('printShopReport').addEventListener('click',()=>{
+  if(!$('shopReportOutput').innerHTML.trim())return alert('أنشئ تقرير المحل أولاً.');
+  const all=$('shopReportSelect').value==='';
+  const pages=$('shopReportOutput').querySelectorAll('.shop-pdf-page');
+  if(all&&pages.length>1){alert('لطباعة ملف مستقل لكل محل، اختر المحل ثم اطبع تقريره.');return;}
+  // تفعيل نمط طباعة تقرير المحل؛ CSS يخفي بقية الصفحة ويُظهر هذا التقرير فقط.
+  document.body.classList.add('print-shop-report');
+  window.print();
+});
+window.addEventListener('afterprint',()=>document.body.classList.remove('print-shop-report'));
  $('printAllShopReports').addEventListener('click',async()=>{if(!$('shopReportSelect').value){await renderShopReport();alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');}else{alert('اختر "جميع المحلات" أولاً.');}});
  async function populateShopReportSelect(){
   const sel=$('shopReportSelect');if(!sel)return;
