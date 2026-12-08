@@ -280,16 +280,37 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 </div>
 <div id="reportOutput" class="report-output"></div>
 </section>
-<section id="backup" class="panel"><h2>النسخ الاحتياطي</h2><p>لم تُفعّل وظيفة النسخ الاحتياطي بعد. لا تعتمد على هذا الإصدار وحده لحفظ سجلاتك التجارية.</p></section>
+<section id="backup" class="panel">
+<h2>النسخ الاحتياطي واستعادة البيانات</h2>
+<p class="muted">احفظ نسخة كاملة من سجلات المخبزة في ملف JSON على هاتفك أو في مكان آمن خارج التطبيق. يمكنك استعمال الملف لاستعادة بياناتك عند تغيير الهاتف أو فقدانها.</p>
+<div class="subpanel">
+<h3>إنشاء نسخة احتياطية</h3>
+<p class="muted">تشمل جميع السجلات: الإنتاج والمبيعات والمحلات والمواد والمشتريات والمصاريف والعمال والمدفوعات والإعدادات.</p>
+<button class="primary" id="createBackup">🛡️ إنشاء وتنزيل نسخة احتياطية</button>
+<div id="backupStatus" class="muted" role="status" aria-live="polite" style="margin-top:10px">لم يتم إنشاء نسخة في هذه الجلسة بعد.</div>
+</div>
+<div class="subpanel">
+<h3>استعادة نسخة احتياطية</h3>
+<p class="muted">اختر ملف النسخة الاحتياطية بصيغة JSON الذي سبق أن أنشأه هذا التطبيق.</p>
+<div class="field"><label for="backupFile">ملف النسخة الاحتياطية</label><input id="backupFile" type="file" accept=".json,application/json"></div>
+<button class="danger" id="restoreBackup">استعادة البيانات من الملف المختار</button>
+<p class="muted" style="margin-top:10px">تحذير: الاستعادة تستبدل السجلات الموجودة حالياً في هذا الجهاز بمحتويات الملف المختار. أنشئ نسخة من بياناتك الحالية أولاً، ولا تغلق التطبيق أثناء الاستعادة.</p>
+</div>
+<div class="subpanel">
+<h3>نصائح لحماية بياناتك</h3>
+<ul><li>أنشئ نسخة احتياطية بانتظام، وخصوصاً بعد إدخال بيانات مهمة.</li><li>احتفظ بنسختين على الأقل في مكانين مختلفين، مثل الهاتف وiCloud Drive أو Google Drive.</li><li>لا ترسل ملف النسخة إلى أشخاص غير موثوقين؛ فهو يحتوي على بيانات المخبزة وحساباتها.</li><li>جرّب الاحتفاظ بالملف في تطبيق «الملفات» قبل الاعتماد عليه.</li></ul>
+</div>
+</section>
 <section id="settings" class="panel">
 <h2>إعداد الأسعار</h2><p class="muted">أدخل أسعار البيع للزبون العادي وأسعار أصحاب المحلات. تحفظ الأسعار مع كل عملية حتى لا تتغير العمليات القديمة عند تعديل السعر لاحقاً.</p>
 <div class="subpanel"><h3>أسعار الزبون العادي</h3><div class="small-grid"><div class="field"><label>صغير (DH)</label><input type="number" id="retailSmall" min="0" step="0.01"></div><div class="field"><label>متوسط (DH)</label><input type="number" id="retailMedium" min="0" step="0.01"></div><div class="field"><label>كبير (DH)</label><input type="number" id="retailLarge" min="0" step="0.01"></div></div>
 <h3>أسعار أصحاب المحلات</h3><div class="small-grid"><div class="field"><label>صغير (DH)</label><input type="number" id="wholesaleSmall" min="0" step="0.01"></div><div class="field"><label>متوسط (DH)</label><input type="number" id="wholesaleMedium" min="0" step="0.01"></div><div class="field"><label>كبير (DH)</label><input type="number" id="wholesaleLarge" min="0" step="0.01"></div></div><button class="primary" id="savePrices">حفظ الأسعار</button></div>
 </section>
-<p class="notice">تنبيه: البيانات تُحفظ محلياً على هذا الجهاز فقط. لا تحذف بيانات الموقع أو التطبيق. احتفظ بنسخة احتياطية خارج الهاتف بانتظام عندما تتوفر وظيفة النسخ الاحتياطي.</p>
+<p class="notice">تنبيه: البيانات تُحفظ محلياً على هذا الجهاز فقط. لا تحذف بيانات الموقع أو التطبيق. احتفظ بنسخة احتياطية خارج الهاتف بانتظام باستخدام قسم النسخ الاحتياطي بانتظام.</p>
 </main>
 <footer>مخبزة تشبورت · تطوير تدريجي</footer>
 <script src="app.js"></script>
 <script src="crud.js"></script>
 <script src="reports.js"></script>
+<script src="backup.js"></script>
 </body></html>
