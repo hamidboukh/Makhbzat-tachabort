@@ -91,6 +91,26 @@
   $('reportOutput').innerHTML=report;$('reportOutput').classList.remove('hidden');$('reportPeriodLabel').textContent=`${start} — ${end}`;
  }
 
+ async function renderShopList(){
+  const start=$('reportStart').value,end=$('reportEnd').value;
+  const host=$('shopReportList'); if(!host)return;
+  if(!start||!end||start>end){host.innerHTML='<p class="muted">حدد فترة صحيحة لعرض المحلات.</p>';return;}
+  const [shops,sales]=await Promise.all([allRecords('shops'),allRecords('shopSales')]);
+  const inferred=[...new Map(sales.filter(x=>x.shopId!==undefined&&x.shopId!==null).map(x=>[String(x.shopId),{id:x.shopId,name:x.shopName||'محل'}])).values()];
+  const list=(shops.length?shops:inferred).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  host.innerHTML=list.map(shop=>{
+   const rows=sales.filter(x=>String(x.shopId)===String(shop.id)&&inRange(x.date,start,end));
+   const qty=sum(rows,x=>sum(Object.values(x.qty||{}),v=>v));
+   const total=sum(rows,x=>x.total);
+   return `<div class="shop-report-row"><div class="shop-report-info"><strong>${esc(shop.name||shop.shopName||'محل')}</strong><span>${qty} خبزة · ${money(total)} DH</span></div><button type="button" class="secondary shop-one-report" data-shop-id="${esc(shop.id)}">طباعة تقرير</button></div>`;
+  }).join('')||'<p class="muted">لا توجد محلات مسجلة.</p>';
+ }
+ $('shopReportList')?.addEventListener('click',async e=>{
+  const btn=e.target.closest('.shop-one-report');if(!btn)return;
+  $('shopReportSelect').value=btn.dataset.shopId;
+  try{await renderShopReport();document.body.classList.add('print-shop-report');window.print();}
+  catch(err){console.error(err);alert('تعذر إعداد تقرير المحل.');}
+ });
  async function renderShopReport(){
   const start=$('reportStart').value,end=$('reportEnd').value,shopId=$('shopReportSelect').value;
   if(!start||!end||start>end){alert('تحقق من الفترة.');return;}
@@ -106,8 +126,10 @@
    const qty={small:sum(ss,x=>x.qty?.small),medium:sum(ss,x=>x.qty?.medium),large:sum(ss,x=>x.qty?.large)};
    const amount=sum(ss,x=>x.total),paid=sum(ps,x=>x.amount);
    const allDue=sum(sales.filter(x=>String(x.shopId)===String(shop.id)),x=>x.total)-sum(payments.filter(x=>String(x.shopId)===String(shop.id)),x=>x.amount);
-   const rows=ss.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`<tr><td>${esc(x.date)}</td><td>${x.qty?.small||0}</td><td>${x.qty?.medium||0}</td><td>${x.qty?.large||0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td>${money(x.total)} DH</td></tr>`).join('');
-   return `<section class="shop-pdf-page"><div class="report-print-head"><h2>مخبزة تشبورت — كشف حساب المحل</h2><h3>${esc(shop.name)}</h3><p>الفترة: ${esc(start)} إلى ${esc(end)}</p></div><div class="summary report-summary">${metric('الخبز الصغير',qty.small)}${metric('الخبز المتوسط',qty.medium)}${metric('الخبز الكبير',qty.large)}${metric('إجمالي المبيعات',money(amount)+' DH')}${metric('الدفعات خلال الفترة',money(paid)+' DH')}${metric('الدين الحالي',money(allDue)+' DH')}</div><h3>تفاصيل تسليم الخبز</h3>${table(['التاريخ','صغير','متوسط','كبير','الأسعار (صغير/متوسط/كبير)','المجموع'],rows?rows:[`<tr><td colspan="6">لا توجد عمليات خلال الفترة.</td></tr>`])}<h3>الدفعات خلال الفترة</h3>${table(['التاريخ','المبلغ','الطريقة'],ps.map(x=>`<tr><td>${esc(x.date)}</td><td>${money(x.amount)} DH</td><td>${esc(x.method||'—')}</td></tr>`))}</section>`;
+   const rows=ss.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`<tr><td>${esc(x.date)}</td><td>${x.qty?.small||0}</td><td>${x.qty?.medium||0}</td><td>${x.qty?.large||0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td><strong>${money(x.total)} DH</strong></td></tr>`).join('');
+   const previousBalance=allDue-amount+paid;
+   const payable=allDue;
+   return `<section class="shop-pdf-page"><div class="report-print-head"><div class="bakery-mark">🥖 مخبزة تشبورت</div><h2>كشف حساب المحل</h2><h3>${esc(shop.name)}</h3><p>الفترة: ${esc(start)} إلى ${esc(end)} · تاريخ الإصدار: ${dateNow()}</p></div><div class="summary report-summary">${metric('الخبز الصغير',qty.small)}${metric('الخبز المتوسط',qty.medium)}${metric('الخبز الكبير',qty.large)}${metric('إجمالي الخبز',qty.small+qty.medium+qty.large)}${metric('قيمة تسليمات الفترة',money(amount)+' DH')}${metric('الدفعات خلال الفترة',money(paid)+' DH')}</div><h3>تفاصيل الخبز المستلم يوماً بيوم</h3>${table(['التاريخ','صغير','متوسط','كبير','الأسعار (صغير/متوسط/كبير)','مجموع اليوم'],rows?rows:[`<tr><td colspan="6">لا توجد عمليات خلال الفترة.</td></tr>`])}<h3>الدفعات خلال الفترة</h3>${table(['التاريخ','المبلغ','طريقة الأداء'],ps.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`<tr><td>${esc(x.date)}</td><td>${money(x.amount)} DH</td><td>${esc(x.method||'—')}</td></tr>`))}<div class="shop-final-balance"><div class="balance-lines"><div><span>الرصيد السابق قبل الفترة</span><strong>${money(previousBalance)} DH</strong></div><div><span>قيمة تسليمات الفترة</span><strong>${money(amount)} DH</strong></div><div><span>الأداءات خلال الفترة</span><strong>− ${money(paid)} DH</strong></div></div><div class="payable-box"><small>المبلغ المتبقي الذي سيؤديه صاحب المحل</small><strong>${money(payable)} DH</strong></div></div><p class="report-footnote">الرصيد النهائي محسوب من مجموع تسليمات المحل ودفعاته المسجلة في التطبيق حتى تاريخ التقرير.</p></section>`;
   });
   $('shopReportOutput').innerHTML=docs.join('<div class="page-break"></div>');$('shopReportOutput').classList.remove('hidden');
  }
@@ -132,11 +154,13 @@ window.addEventListener('afterprint',()=>document.body.classList.remove('print-s
   sel.innerHTML='<option value="">— جميع المحلات —</option>'+list.map(x=>`<option value="${x.id}">${esc(x.name||x.shopName||('محل '+x.id))}</option>`).join('');
   if(previous&&list.some(x=>String(x.id)===String(previous)))sel.value=previous;
  }
- document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>populateShopReportSelect().catch(e=>{console.error(e);alert('تعذر تحميل قائمة المحلات.');}));
+ document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>{populateShopReportSelect().catch(e=>{console.error(e);alert('تعذر تحميل قائمة المحلات.');});renderShopList().catch(console.error);});
 
- $('reportPreset').addEventListener('change',()=>{if($('reportPreset').value==='custom')return;const r=rangeFor($('reportPreset').value);$('reportStart').value=r.start;$('reportEnd').value=r.end;});
+ $('reportPreset').addEventListener('change',()=>{if($('reportPreset').value==='custom')return;const r=rangeFor($('reportPreset').value);$('reportStart').value=r.start;$('reportEnd').value=r.end;renderShopList().catch(console.error);});
+ $('reportStart').addEventListener('change',()=>renderShopList().catch(console.error));
+ $('reportEnd').addEventListener('change',()=>renderShopList().catch(console.error));
  $('generateReport').addEventListener('click',()=>buildReport().catch(e=>{console.error(e);alert('تعذر إعداد التقرير. تحقق من بيانات التطبيق ثم أعد المحاولة.');}));
  $('printReport').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())return alert('أنشئ التقرير أولاً.');window.print();});
  document.querySelector('.tile[data-panel="reports"]').addEventListener('click',()=>{if(!$('reportOutput').innerHTML.trim())buildReport().catch(console.error);});
- const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;populateShopReportSelect().catch(console.error);
+ const initial=rangeFor('month');$('reportStart').value=initial.start;$('reportEnd').value=initial.end;populateShopReportSelect().catch(console.error);renderShopList().catch(console.error);
 })();
