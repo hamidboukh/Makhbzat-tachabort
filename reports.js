@@ -33,6 +33,16 @@
     return !!x && x >= start && x <= end;
   }
 
+  function shopBalanceForPeriod(shopId, sales, payments, start, end) {
+    const same = x => String(x.shopId) === String(shopId);
+    const before = x => same(x) && x.date && x.date < start;
+    const during = x => same(x) && inRange(x.date, start, end);
+    const previousBalance = sum(sales.filter(before), x => x.total) - sum(payments.filter(before), x => x.amount);
+    const periodSales = sum(sales.filter(during), x => x.total);
+    const periodPayments = sum(payments.filter(during), x => x.amount);
+    return { previousBalance, periodSales, periodPayments, endingBalance: previousBalance + periodSales - periodPayments };
+  }
+
   function table(headers, rows) {
     const body = Array.isArray(rows) ? rows.join('') : String(rows ?? '');
     return `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.trim() ? body : `<tr><td colspan="${headers.length}">لا توجد بيانات خلال هذه الفترة.</td></tr>`}</tbody></table></div>`;
@@ -144,6 +154,13 @@
       return { ...sz, pQty, rQty, sQty, totalSoldQty, totalSoldRev };
     });
     const grandSoldQty = sum(sizeStats, x => x.totalSoldQty);
+    const productionWasteRows = sizeStats.map(x => {
+      const waste = Math.max(0, x.pQty - x.totalSoldQty);
+      const shortage = Math.max(0, x.totalSoldQty - x.pQty);
+      return `<tr><td>${x.label}</td><td>${x.pQty}</td><td>${x.totalSoldQty}</td><td><strong>${waste}</strong></td><td>${shortage ? `<span class="balance">${shortage} نقص</span>` : '—'}</td></tr>`;
+    });
+    const totalWaste = sum(sizeStats, x => Math.max(0, x.pQty - x.totalSoldQty));
+    const totalShortage = sum(sizeStats, x => Math.max(0, x.totalSoldQty - x.pQty));
     const sizeAnalysisTable = table(
       ['الحجم', 'الإنتاج', 'مبيعات الزبائن', 'تسليمات المحلات', 'إجمالي المباع', 'نسبة الكمية', 'إجمالي المداخيل'],
       [
@@ -216,12 +233,12 @@
       const records = ss.filter(x => String(x.shopId) === String(shop.id));
       const payments = sp.filter(x => String(x.shopId) === String(shop.id));
       const charged = sum(records, x => x.total), collected = sum(payments, x => x.amount);
-      const balance = sum(data.shopSales.filter(x => String(x.shopId) === String(shop.id)), x => x.total) - sum(data.shopPayments.filter(x => String(x.shopId) === String(shop.id)), x => x.amount);
+      const balance = shopBalanceForPeriod(shop.id, data.shopSales, data.shopPayments, start, end).endingBalance;
       return { name: shop.name || shop.shopName || '—', charged, collected, balance };
     }).sort((a, b) => b.balance - a.balance);
 
     const shopFinancialTable = table(
-      ['المحل', 'مبيعات الفترة', 'دفعات الفترة', 'الرصيد الحالي المتبقي'],
+      ['المحل', 'مبيعات الفترة', 'دفعات الفترة', 'الرصيد عند نهاية الفترة'],
       shopFinancialRows.map(x => `<tr><td>${esc(x.name)}</td><td>${money(x.charged)} DH</td><td>${money(x.collected)} DH</td><td class="${x.balance > 0.001 ? 'balance' : 'paid'}"><strong>${money(x.balance)} DH</strong></td></tr>`)
     );
 
@@ -269,6 +286,9 @@
 
     <h3>تحليل الإنتاج والمبيعات حسب حجم الخبز</h3>
     ${sizeAnalysisTable}
+    <h3>الإنتاج والتالف التقديري</h3>
+    <p class="muted">التالف محسوب باعتباره الإنتاج ناقص مبيعات الزبائن وتسليمات المحلات، ولا يُحسب العجز كتالف.</p>
+    ${table(['الحجم', 'الإنتاج', 'المباع', 'التالف التقديري', 'العجز إن وجد'], [...productionWasteRows, `<tr class="report-total-row"><th>المجموع</th><th>${productionQty}</th><th>${grandSoldQty}</th><th>${totalWaste}</th><th>${totalShortage ? `${totalShortage} نقص` : '—'}</th></tr>`])}
 
     <h3>حركة النقد خلال الفترة (مؤشر تقريبي)</h3>
     <div class="summary report-summary">
@@ -343,11 +363,11 @@
       const rows = sales.filter(x => String(x.shopId) === String(shop.id) && inRange(x.date, start, end));
       const qty = sum(rows, x => sum(Object.values(x.qty || {}), v => v));
       const total = sum(rows, x => x.total);
-      const due = sum(sales.filter(x => String(x.shopId) === String(shop.id)), x => x.total) - sum(payments.filter(x => String(x.shopId) === String(shop.id)), x => x.amount);
+      const due = shopBalanceForPeriod(shop.id, sales, payments, start, end).endingBalance;
       return `<div class="shop-report-row">
         <div class="shop-report-info">
           <strong>${esc(shop.name || shop.shopName || 'محل')}</strong>
-          <span>${qty} خبزة · مبيعات الفترة: ${money(total)} DH · المتبقي: ${money(due)} DH</span>
+          <span>${qty} خبزة · مبيعات الفترة: ${money(total)} DH · الرصيد بنهاية الفترة: ${money(due)} DH</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="secondary shop-whatsapp-report" data-shop-id="${esc(shop.id)}">💬 واتساب</button>
@@ -388,9 +408,8 @@
       };
       const amount = sum(ss, x => x.total);
       const paid = sum(ps, x => x.amount);
-      const allDue = sum(sales.filter(x => String(x.shopId) === String(shopId)), x => x.total) - sum(payments.filter(x => String(x.shopId) === String(shopId)), x => x.amount);
-      const previousBalance = allDue - amount + paid;
-      const text = buildWhatsAppText(shop, start, end, qty, amount, paid, previousBalance, allDue);
+      const balance = shopBalanceForPeriod(shopId, sales, payments, start, end);
+      const text = buildWhatsAppText(shop, start, end, qty, amount, paid, balance.previousBalance, balance.endingBalance);
       openWhatsApp(shop.phone, text);
     }
   });
@@ -408,11 +427,11 @@
       const ss = sales.filter(x => String(x.shopId) === String(shop.id) && inRange(x.date, start, end));
       const ps = payments.filter(x => String(x.shopId) === String(shop.id) && inRange(x.date, start, end));
       const qty = { small: sum(ss, x => x.qty?.small), medium: sum(ss, x => x.qty?.medium), large: sum(ss, x => x.qty?.large) };
-      const amount = sum(ss, x => x.total), paid = sum(ps, x => x.amount);
-      const allDue = sum(sales.filter(x => String(x.shopId) === String(shop.id)), x => x.total) - sum(payments.filter(x => String(x.shopId) === String(shop.id)), x => x.amount);
-      const rows = ss.sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => `<tr><td>${esc(x.date)}</td><td>${x.qty?.small || 0}</td><td>${x.qty?.medium || 0}</td><td>${x.qty?.large || 0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td><strong>${money(x.total)} DH</strong></td></tr>`).join('');
-      const previousBalance = allDue - amount + paid;
-      const payable = allDue;
+      const balance = shopBalanceForPeriod(shop.id, sales, payments, start, end);
+      const amount = balance.periodSales, paid = balance.periodPayments;
+      const previousBalance = balance.previousBalance;
+      const payable = balance.endingBalance;
+      const rows = [...ss].sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => `<tr><td>${esc(x.date)}</td><td>${x.qty?.small || 0}</td><td>${x.qty?.medium || 0}</td><td>${x.qty?.large || 0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td><strong>${money(x.total)} DH</strong></td></tr>`).join('');
       const contactLine = [shop.phone ? `الهاتف: ${esc(shop.phone)}` : '', shop.address ? `العنوان: ${esc(shop.address)}` : ''].filter(Boolean).join(' · ');
 
       return `<section class="shop-pdf-page">
@@ -443,7 +462,7 @@
           </div>
           <div class="payable-box"><small>المبلغ المتبقي الذي سيؤديه صاحب المحل</small><strong>${money(payable)} DH</strong></div>
         </div>
-        <p class="report-footnote">الرصيد النهائي محسوب من مجموع تسليمات المحل ودفعاته المسجلة في التطبيق حتى تاريخ التقرير.</p>
+        <p class="report-footnote">الرصيد النهائي محسوب حتى نهاية الفترة المحددة فقط، ولا يتأثر بالعمليات المسجلة بعد تاريخ النهاية.</p>
       </section>`;
     });
 
