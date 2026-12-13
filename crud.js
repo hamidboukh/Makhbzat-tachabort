@@ -14,13 +14,7 @@
       case "shops": return [text("اسم المحل",r.name),text("الهاتف",r.phone),text("العنوان",r.address),select("دورية التسديد",r.cycle,[['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']])];
       case "shopSales": return [date("التاريخ",r.date),number("كمية الخبز الصغير",r.qty?.small,{min:0,step:1}),number("كمية الخبز المتوسط",r.qty?.medium,{min:0,step:1}),number("كمية الخبز الكبير",r.qty?.large,{min:0,step:1}),number("ثمن الصغير (DH)",r.prices?.small,{min:0,step:.01}),number("ثمن المتوسط (DH)",r.prices?.medium,{min:0,step:.01}),number("ثمن الكبير (DH)",r.prices?.large,{min:0,step:.01}),text("ملاحظة",r.note)];
       case "shopPayments": return [date("تاريخ الدفع",r.date),number("المبلغ",r.amount,{min:.01,step:.01}),select("طريقة الدفع",r.method,[['cash','نقداً'],['transfer','تحويل بنكي'],['other','أخرى']]),text("ملاحظة",r.note)];
-      case "materials": return [
-        text("اسم المادة",r.name),
-        select("وحدة الشراء الافتراضية",r.defaultUnit || "kg",[["kg","كيلوغرام"],["g","غرام"]]),
-        number("السعر الافتراضي للكيلوغرام (DH)",r.defaultPricePerKg ?? "",{min:0,step:.01}),
-        number("الرصيد الحالي (كيلوغرام)",r.currentStockKg ?? 0,{min:0,step:"any"}),
-        text("سبب التعديل",r.editReason || "")
-      ];
+      case "materials": return [text("اسم المادة",r.name),number("السعر المرجعي للكيلوغرام (DH)",r.defaultPricePerKg,{min:0,step:.01}),number("الرصيد الصحيح الحالي (kg)",r._currentStockKg,{min:0,step:"any"}),date("تاريخ التسوية",r._adjustDate),text("سبب تعديل الرصيد (إلزامي عند تغيير الكمية)",r._adjustReason)];
       case "stockAdjustments": return [date("تاريخ التصحيح",r.date),number("فرق الكمية بالغرام (السالب للخصم)",r.deltaGrams,{step:"any"}),text("سبب التصحيح",r.reason)];
       case "materialPurchases": return [date("تاريخ الشراء",r.date),select("طريقة الشراء",r.mode,[['package','بالعبوة'],['bulk','بالكمية الإجمالية']]),number("عدد العبوات",r.packageCount,{min:1,step:1}),number("وزن العبوة",r.packageWeight,{min:.001,step:"any"}),select("وحدة وزن العبوة",r.packageUnit,[['kg','كيلوغرام'],['g','غرام']]),number("ثمن العبوة",r.packagePrice,{min:0,step:.01}),number("الكمية الإجمالية",r.bulkQuantity,{min:.001,step:"any"}),select("وحدة الكمية",r.bulkUnit,[['kg','كيلوغرام'],['g','غرام']]),number("الثمن الإجمالي",r.bulkPrice,{min:0,step:.01})];
       case "materialUsages": return [date("التاريخ",r.date),number("الكمية",r.enteredQuantity,{min:.001,step:"any"}),select("الوحدة",r.unit,[['kg','كيلوغرام'],['g','غرام']]),text("ملاحظة",r.note)];
@@ -49,10 +43,10 @@
     const r=await getRecord(store,id);if(!r)return alert("لم يتم العثور على السجل.");
     if(store==="materials"){
       const [purchases,usages,adjustments]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages"),allRecords("stockAdjustments")]);
-      const bought=purchases.filter(x=>String(x.materialId)===String(id)).reduce((n,x)=>n+Number(x.quantityGrams||0),0);
-      const used=usages.filter(x=>String(x.materialId)===String(id)).reduce((n,x)=>n+Number(x.quantityGrams||0),0);
-      const adjusted=adjustments.filter(x=>String(x.materialId)===String(id)).reduce((n,x)=>n+Number(x.deltaGrams||0),0);
-      r.currentStockKg=Math.max(0,(bought-used+adjusted)/1000);
+      const bought=purchases.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
+      const used=usages.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
+      const adjusted=adjustments.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.deltaGrams||0),0);
+      r._currentStockKg=Math.max(0,(bought-used+adjusted)/1000);r._adjustDate=new Date().toISOString().slice(0,10);r._adjustReason="";
     }
     const fs=fieldsFor(store,r);if(!fs.length)return alert("لا تتوفر حقول تعديل لهذا السجل.");
     ensureModal();current={store,id,record:r,fields:fs};
@@ -72,27 +66,27 @@
         requireDate(0);u.date=val(0);u.qty={small:n(1),medium:n(2),large:n(3)};if(Object.values(u.qty).some(x=>!Number.isInteger(x)||x<0)||Object.values(u.qty).every(x=>x===0))throw Error("أدخل كميات صحيحة، ويجب أن تكون كمية واحدة على الأقل أكبر من صفر.");u.prices={small:n(4),medium:n(5),large:n(6)};if(Object.values(u.prices).some(x=>!Number.isFinite(x)||x<0))throw Error("تحقق من أسعار الخبز.");u.note=val(7).trim();u.total=Object.entries(u.qty).reduce((sum,[k,q])=>sum+q*(Number(u.prices?.[k])||0),0);if(Number(r.paidImmediately||0)>u.total)throw Error("لا يمكن تخفيض قيمة البيع إلى أقل من الدفعة المباشرة المسجلة.");const [allSales,allPayments]=await Promise.all([allRecords("shopSales"),allRecords("shopPayments")]);const newTotal=allSales.filter(x=>x.shopId===r.shopId&&x.id!==id).reduce((sum,x)=>sum+Number(x.total||0),0)+u.total;const paidTotal=allPayments.filter(x=>x.shopId===r.shopId).reduce((sum,x)=>sum+Number(x.amount||0),0);if(paidTotal>newTotal+.0001)throw Error("لا يمكن تخفيض البيع لأن مجموع الدفعات سيصبح أكبر من إجمالي المبيعات للمحل.");
       }
       if(store==="shopPayments"){requireDate(0);u.date=val(0);u.amount=n(1);requireAmount(u.amount,.01);u.method=val(2);u.note=val(3).trim();const sales=await allRecords("shopSales"),payments=await allRecords("shopPayments");const due=sales.filter(x=>x.shopId===r.shopId).reduce((s,x)=>s+Number(x.total||0),0)-payments.filter(x=>x.shopId===r.shopId&&x.id!==id).reduce((s,x)=>s+Number(x.amount||0),0);if(u.amount>due+.0001)throw Error("المبلغ أكبر من الدين المتبقي بعد استبعاد هذه الدفعة.");}
+      let materialStockAdjustment=null;
       if(store==="materials"){
         u.name=val(0).trim();if(!u.name)throw Error("اسم المادة مطلوب.");
-        delete u.currentStockKg;delete u.editReason;
-        const all=await allRecords("materials");
-        if(all.some(x=>x.id!==id&&String(x.name||"").trim().toLowerCase()===u.name.toLowerCase()))throw Error("هذه المادة موجودة من قبل.");
-        u.defaultUnit=val(1)==="g"?"g":"kg";
-        u.defaultPricePerKg=val(2)===""?null:n(2);
-        if(u.defaultPricePerKg!==null)requireAmount(u.defaultPricePerKg,0);
-        const targetKg=n(3);requireAmount(targetKg,0);
+        const price=n(1),targetKg=n(2);requireAmount(price,0);requireAmount(targetKg,0);
+        const all=await allRecords("materials");if(all.some(x=>x.id!==id&&String(x.name||"").trim().toLowerCase()===u.name.toLowerCase()))throw Error("هذه المادة موجودة من قبل.");
         const [purchases,usages,adjustments]=await Promise.all([allRecords("materialPurchases"),allRecords("materialUsages"),allRecords("stockAdjustments")]);
-        const bought=purchases.filter(x=>String(x.materialId)===String(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
-        const used=usages.filter(x=>String(x.materialId)===String(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
-        const adjusted=adjustments.filter(x=>String(x.materialId)===String(id)).reduce((v,x)=>v+Number(x.deltaGrams||0),0);
-        const currentGrams=bought-used+adjusted, targetGrams=targetKg*1000, delta=targetGrams-currentGrams;
-        const reason=val(4).trim()||"تعديل بيانات المادة والمخزون";
-        const oldSnapshot={name:r.name,defaultUnit:r.defaultUnit||"kg",defaultPricePerKg:r.defaultPricePerKg??null,currentStockKg:Number((currentGrams/1000).toFixed(3))};
-        const newSnapshot={name:u.name,defaultUnit:u.defaultUnit,defaultPricePerKg:u.defaultPricePerKg,currentStockKg:Number(targetKg.toFixed(3))};
-        u.editHistory=[...(Array.isArray(r.editHistory)?r.editHistory:[]),{date:new Date().toISOString(),reason,oldValue:oldSnapshot,newValue:newSnapshot}];
-        if(Math.abs(delta)>0.0001){
-          await addRecord("stockAdjustments",{materialId:id,materialName:u.name,date:new Date().toISOString().slice(0,10),deltaGrams:delta,reason,createdAt:new Date().toISOString(),source:"material-editor"});
+        const bought=purchases.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
+        const used=usages.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.quantityGrams||0),0);
+        const adjusted=adjustments.filter(x=>Number(x.materialId)===Number(id)).reduce((v,x)=>v+Number(x.deltaGrams||0),0);
+        const currentGrams=bought-used+adjusted,targetGrams=targetKg*1000,delta=targetGrams-currentGrams;
+        if(Math.abs(delta)>.0001){
+          const adjustDate=val(3),reason=val(4).trim();
+          if(!adjustDate||!reason)throw Error("أدخل تاريخاً وسبباً لتصحيح كمية المخزون.");
+          if(targetGrams<0)throw Error("الرصيد الجديد لا يمكن أن يكون سالباً.");
+          materialStockAdjustment={materialId:id,materialName:u.name,date:adjustDate,deltaGrams:delta,reason,createdAt:new Date().toISOString(),source:"material-editor"};
         }
+        const history=Array.isArray(r.editHistory)?[...r.editHistory]:[];
+        if(String(r.name||"")!==u.name)history.push({date:new Date().toISOString(),field:"name",oldValue:r.name||"",newValue:u.name});
+        if(Number(r.defaultPricePerKg||0)!==price)history.push({date:new Date().toISOString(),field:"defaultPricePerKg",oldValue:Number(r.defaultPricePerKg||0),newValue:price});
+        u.defaultPricePerKg=price;u.editHistory=history;
+        delete u._currentStockKg;delete u._adjustDate;delete u._adjustReason;
       }
       if(store==="materialPurchases"){
         requireDate(0);u.date=val(0);u.mode=val(1);if(u.mode==="package"){const count=n(2),weight=n(3),price=n(5);if(!Number.isInteger(count)||count<=0||weight<=0||price<0||!Number.isFinite(weight+price))throw Error("تحقق من عدد العبوات والوزن والثمن.");u.packageCount=count;u.packageWeight=weight;u.packageUnit=val(4);u.packagePrice=price;u.quantityGrams=count*weight*(u.packageUnit==="kg"?1000:1);u.totalCost=count*price;}else{const q=n(6),price=n(8);if(q<=0||price<0||!Number.isFinite(q+price))throw Error("تحقق من الكمية والثمن.");u.bulkQuantity=q;u.bulkUnit=val(7);u.quantityGrams=q*(u.bulkUnit==="kg"?1000:1);u.totalCost=price;}
@@ -108,6 +102,7 @@
       if(store==="workerAdvances"||store==="workerPayments"){requireDate(0);u.date=val(0);u.amount=n(1);requireAmount(u.amount,.01);u.note=val(2).trim();}
       if(store==="settings"){const vals=values.map(Number);if(vals.some(x=>!Number.isFinite(x)||x<0))throw Error("تحقق من الأسعار.");u.retail={small:vals[0],medium:vals[1],large:vals[2]};u.wholesale={small:vals[3],medium:vals[4],large:vals[5]};u.updatedAt=new Date().toISOString();}
       u.updatedAt=new Date().toISOString();await putRecord(store,u);
+      if(store==="materials"&&materialStockAdjustment)await addRecord("stockAdjustments",materialStockAdjustment);
       if(store==="expenses"&&r.paymentObligationId){const o=await getRecord("paymentObligations",r.paymentObligationId);if(o)await putRecord("paymentObligations",{...o,date:u.date,amount:u.amount,note:u.description||o.note});}
       if(store==="materialPurchases"){const os=await allRecords("paymentObligations"),o=os.find(x=>x.sourcePurchaseId===id);if(o)await putRecord("paymentObligations",{...o,date:u.date,amount:u.totalCost,note:"شراء "+(u.materialName||"مادة أولية")});}
       if(store==="expensePayments"&&r.unifiedPaymentId){const p=await getRecord("payments",r.unifiedPaymentId);if(p)await putRecord("payments",{...p,date:u.date,amount:u.amount,note:u.note,updatedAt:new Date().toISOString()});}
