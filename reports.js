@@ -351,7 +351,8 @@
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="secondary shop-whatsapp-report" data-shop-id="${esc(shop.id)}">💬 واتساب</button>
-          <button type="button" class="secondary shop-one-report" data-shop-id="${esc(shop.id)}">🖨 PDF</button>
+          <button type="button" class="secondary shop-image-report" data-shop-id="${esc(shop.id)}">🖼 صورة</button>
+          <button type="button" class="secondary shop-one-report" data-shop-id="${esc(shop.id)}">📄 PDF</button>
         </div>
       </div>`;
     }).join('') || '<p class="muted">لا توجد محلات مسجلة.</p>';
@@ -377,21 +378,26 @@
       const start = $('reportStart').value, end = $('reportEnd').value;
       if (!start || !end || start > end) return alert('تحقق من الفترة أولاً.');
       const shopId = waBtn.dataset.shopId;
-      const [shops, sales, payments] = await Promise.all([allRecords('shops'), allRecords('shopSales'), allRecords('shopPayments')]);
-      const shop = shops.find(x => String(x.id) === String(shopId)) || { id: shopId, name: sales.find(x => String(x.shopId) === String(shopId))?.shopName || 'محل' };
-      const ss = sales.filter(x => String(x.shopId) === String(shopId) && inRange(x.date, start, end));
-      const ps = payments.filter(x => String(x.shopId) === String(shopId) && inRange(x.date, start, end));
-      const qty = {
-        small: sum(ss, x => x.qty?.small),
-        medium: sum(ss, x => x.qty?.medium),
-        large: sum(ss, x => x.qty?.large)
-      };
-      const amount = sum(ss, x => x.total);
-      const paid = sum(ps, x => x.amount);
-      const previousBalance = sum(sales.filter(x => String(x.shopId) === String(shopId) && String(x.date) < start), x => x.total) - sum(payments.filter(x => String(x.shopId) === String(shopId) && String(x.date) < start), x => x.amount);
-      const payable = previousBalance + amount - paid;
-      const text = buildWhatsAppText(shop, start, end, qty, amount, paid, previousBalance, payable);
-      openWhatsApp(shop.phone, text);
+      $('shopReportSelect').value = shopId;
+      try {
+        await renderShopReport();
+        const el = $('shopReportOutput')?.querySelector('.shop-pdf-page');
+        const hasShareFiles = !!(navigator.share && navigator.canShare);
+        if (el && hasShareFiles) {
+          await exportShopReportImage();
+        } else {
+          const [shops, sales, payments] = await Promise.all([allRecords('shops'), allRecords('shopSales'), allRecords('shopPayments')]);
+          const shop = shops.find(x => String(x.id) === String(shopId)) || { id: shopId, name: sales.find(x => String(x.shopId) === String(shopId))?.shopName || 'محل' };
+          const ss = sales.filter(x => String(x.shopId) === String(shopId) && inRange(x.date, start, end));
+          const ps = payments.filter(x => String(x.shopId) === String(shopId) && inRange(x.date, start, end));
+          const qty = {small:sum(ss,x=>x.qty?.small),medium:sum(ss,x=>x.qty?.medium),large:sum(ss,x=>x.qty?.large)};
+          const amount = sum(ss,x=>Number(x.total ?? ((Number(x.qty?.small)||0)*(Number(x.prices?.small)||0)+(Number(x.qty?.medium)||0)*(Number(x.prices?.medium)||0)+(Number(x.qty?.large)||0)*(Number(x.prices?.large)||0))));
+          const paid = sum(ps,x=>x.amount);
+          const previousBalance = sum(sales.filter(x=>String(x.shopId)===String(shopId)&&String(x.date)<start),x=>Number(x.total)||0)-sum(payments.filter(x=>String(x.shopId)===String(shopId)&&String(x.date)<start),x=>x.amount);
+          openWhatsApp(shop.phone,buildWhatsAppText(shop,start,end,qty,amount,paid,previousBalance,previousBalance+amount-paid));
+          alert('تم فتح واتساب بالنص الملخص. يمكنك أيضاً استعمال زر صورة التقرير لمشاركة التقرير كاملاً.');
+        }
+      } catch(err) { console.error(err); alert('تعذر تجهيز تقرير المشاركة.'); }
     }
   });
 
@@ -405,47 +411,73 @@
     if (!selected.length) { alert('لم يتم العثور على محلات. تحقق من تسجيل المحلات في قسم أصحاب المحلات.'); return; }
 
     const docs = selected.map(shop => {
-      const ss = sales.filter(x => String(x.shopId) === String(shop.id) && inRange(x.date, start, end));
-      const ps = payments.filter(x => String(x.shopId) === String(shop.id) && inRange(x.date, start, end));
-      const qty = { small: sum(ss, x => x.qty?.small), medium: sum(ss, x => x.qty?.medium), large: sum(ss, x => x.qty?.large) };
-      const amount = sum(ss, x => x.total), paid = sum(ps, x => x.amount);
-      const previousBalance = sum(sales.filter(x => String(x.shopId) === String(shop.id) && String(x.date) < start), x => x.total) - sum(payments.filter(x => String(x.shopId) === String(shop.id) && String(x.date) < start), x => x.amount);
-      const rows = [...ss].sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => `<tr><td>${esc(x.date)}</td><td>${x.qty?.small || 0}</td><td>${x.qty?.medium || 0}</td><td>${x.qty?.large || 0}</td><td>${money(x.prices?.small)} / ${money(x.prices?.medium)} / ${money(x.prices?.large)} DH</td><td><strong>${money(x.total)} DH</strong></td></tr>`).join('');
+      const shopSales = sales.filter(x => String(x.shopId) === String(shop.id));
+      const shopPayments = payments.filter(x => String(x.shopId) === String(shop.id));
+      const ss = shopSales.filter(x => inRange(x.date, start, end));
+      const ps = shopPayments.filter(x => inRange(x.date, start, end));
+      const qty = {
+        small: sum(ss, x => x.qty?.small),
+        medium: sum(ss, x => x.qty?.medium),
+        large: sum(ss, x => x.qty?.large)
+      };
+      const amountOf = x => Number(x.total ?? (
+        (Number(x.qty?.small)||0)*(Number(x.prices?.small)||0) +
+        (Number(x.qty?.medium)||0)*(Number(x.prices?.medium)||0) +
+        (Number(x.qty?.large)||0)*(Number(x.prices?.large)||0)
+      )) || 0;
+      const amount = sum(ss, amountOf), paid = sum(ps, x => x.amount);
+      const previousBalance = sum(shopSales.filter(x => String(x.date) < start), amountOf)
+        - sum(shopPayments.filter(x => String(x.date) < start), x => x.amount);
+
+      const byDay = new Map();
+      ss.forEach(x => {
+        const key = String(x.date || '—');
+        const d = byDay.get(key) || { small:0, medium:0, large:0, smallAmount:0, mediumAmount:0, largeAmount:0, total:0 };
+        ['small','medium','large'].forEach(k => {
+          const q = Number(x.qty?.[k]) || 0, price = Number(x.prices?.[k]) || 0;
+          d[k] += q; d[k+'Amount'] += q * price;
+        });
+        d.total += amountOf(x);
+        byDay.set(key,d);
+      });
+      const rows = [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([day,d]) =>
+        `<tr><td>${esc(day)}</td><td>${d.small}</td><td>${money(d.smallAmount)} DH</td><td>${d.medium}</td><td>${money(d.mediumAmount)} DH</td><td>${d.large}</td><td>${money(d.largeAmount)} DH</td><td><strong>${money(d.total)} DH</strong></td></tr>`
+      ).join('');
       const payable = previousBalance + amount - paid;
       const contactLine = [shop.phone ? `الهاتف: ${esc(shop.phone)}` : '', shop.address ? `العنوان: ${esc(shop.address)}` : ''].filter(Boolean).join(' · ');
-
-      return `<section class="shop-pdf-page">
-        <div class="report-print-head">
-          <div class="bakery-mark">🥖 مخبزة تشبورت</div>
-          <h2>كشف حساب المحل</h2>
-          <h3>${esc(shop.name)}</h3>
-          ${contactLine ? `<p>${contactLine}</p>` : ''}
-          <p>الفترة: ${esc(start)} إلى ${esc(end)} · تاريخ الإصدار: ${dateNow()}</p>
+      const periodLabel = `${start} — ${end}`;
+      return `<section class="shop-pdf-page" data-shop-report="1">
+        <div class="shop-report-banner">
+          <div class="shop-report-brand"><span>🥖</span><div><strong>مخبزة تشبورت</strong><small>كشف استهلاك وحساب المحل</small></div></div>
+          <div class="shop-report-title"><h2>تقرير استهلاك الخبز</h2><p>تقرير خاص بصاحب المحل</p></div>
         </div>
-        <div class="summary report-summary">
-          ${metric('الخبز الصغير', qty.small)}
-          ${metric('الخبز المتوسط', qty.medium)}
-          ${metric('الخبز الكبير', qty.large)}
-          ${metric('إجمالي الخبز', qty.small + qty.medium + qty.large)}
-          ${metric('قيمة تسليمات الفترة', money(amount) + ' DH')}
-          ${metric('الدفعات خلال الفترة', money(paid) + ' DH')}
+        <div class="shop-report-meta">
+          <div><small>اسم المحل</small><strong>${esc(shop.name || shop.shopName || '—')}</strong></div>
+          <div><small>الفترة المحددة</small><strong>${esc(periodLabel)}</strong></div>
+          <div><small>تاريخ الإصدار</small><strong>${dateNow()}</strong></div>
+          ${contactLine ? `<div class="shop-contact">${contactLine}</div>` : ''}
         </div>
-        <h3>تفاصيل الخبز المستلم يوماً بيوم</h3>
-        ${table(['التاريخ', 'صغير', 'متوسط', 'كبير', 'الأسعار (صغير/متوسط/كبير)', 'مجموع اليوم'], rows ? rows : [`<tr><td colspan="6">لا توجد عمليات خلال الفترة.</td></tr>`])}
-        <h3>الدفعات خلال الفترة</h3>
-        ${table(['التاريخ', 'المبلغ', 'طريقة الأداء'], [...ps].sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => `<tr><td>${esc(x.date)}</td><td>${money(x.amount)} DH</td><td>${esc(x.method === 'cash' ? 'نقداً' : x.method === 'transfer' ? 'تحويل بنكي' : x.method || '—')}</td></tr>`))}
-        <div class="shop-final-balance">
-          <div class="balance-lines">
+        <div class="shop-report-kpis">
+          <div><small>الخبز الصغير</small><strong>${qty.small}</strong><span>رغيف</span></div>
+          <div><small>الخبز المتوسط</small><strong>${qty.medium}</strong><span>رغيف</span></div>
+          <div><small>الخبز الكبير</small><strong>${qty.large}</strong><span>رغيف</span></div>
+          <div class="kpi-total"><small>إجمالي الاستهلاك</small><strong>${qty.small+qty.medium+qty.large}</strong><span>رغيف</span></div>
+        </div>
+        <h3 class="shop-section-title">تفاصيل الاستهلاك اليومي</h3>
+        ${table(['التاريخ','صغير','قيمة الصغير','متوسط','قيمة المتوسط','كبير','قيمة الكبير','مجموع اليوم'], rows ? rows : [`<tr><td colspan="8">لا توجد عمليات خلال الفترة.</td></tr>`])}
+        <h3 class="shop-section-title">الدفعات المسجلة خلال الفترة</h3>
+        ${table(['التاريخ','المبلغ','طريقة الأداء'], [...ps].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`<tr><td>${esc(x.date)}</td><td>${money(x.amount)} DH</td><td>${esc(x.method==='cash'?'نقداً':x.method==='transfer'?'تحويل بنكي':x.method||'—')}</td></tr>`))}
+        <div class="shop-report-finance">
+          <div class="shop-finance-lines">
             <div><span>الرصيد السابق قبل الفترة</span><strong>${money(previousBalance)} DH</strong></div>
-            <div><span>قيمة تسليمات الفترة</span><strong>${money(amount)} DH</strong></div>
-            <div><span>الأداءات خلال الفترة</span><strong>− ${money(paid)} DH</strong></div>
+            <div><span>قيمة استهلاك الفترة</span><strong>${money(amount)} DH</strong></div>
+            <div><span>الدفعات خلال الفترة</span><strong>− ${money(paid)} DH</strong></div>
           </div>
-          <div class="payable-box"><small>المبلغ المتبقي الذي سيؤديه صاحب المحل</small><strong>${money(payable)} DH</strong></div>
+          <div class="shop-report-due"><small>الرصيد النهائي المستحق</small><strong>${money(payable)} DH</strong></div>
         </div>
-        <p class="report-footnote">الرصيد النهائي محسوب من مجموع تسليمات المحل ودفعاته المسجلة في التطبيق حتى تاريخ التقرير.</p>
+        <div class="shop-report-footer"><span>مخبزة تشبورت · شكراً لثقتكم</span><span>تاريخ الطباعة: ${dateNow()}</span></div>
       </section>`;
     });
-
     $('shopReportOutput').innerHTML = docs.join('<div class="page-break"></div>');
     $('shopReportOutput').classList.remove('hidden');
   }
@@ -466,7 +498,45 @@
 
   window.addEventListener('afterprint', () => document.body.classList.remove('print-shop-report'));
 
-  $('printAllShopReports').addEventListener('click', async () => {
+
+  function reportTextForShare() {
+    const el = $('shopReportOutput')?.querySelector('.shop-pdf-page');
+    if (!el) return '';
+    return (el.innerText || el.textContent || '').trim();
+  }
+
+  async function exportShopReportImage() {
+    const el = $('shopReportOutput')?.querySelector('.shop-pdf-page');
+    if (!el) { alert('أنشئ تقرير المحل أولاً.'); return; }
+    const lines = (el.innerText || el.textContent || '').split('\n').map(x=>x.trim()).filter(Boolean);
+    const width=1200, lineH=42, height=Math.max(900, lines.length*lineH+150);
+    const escXml = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+    const textNodes = lines.map((line,i)=>`<text x="1100" y="${110+i*lineH}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Arial,sans-serif" font-size="${i===0?36:25}" font-weight="${i<4?'700':'400'}" fill="${i<4?'#70432f':'#332820'}">${escXml(line)}</text>`).join('');
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fbf7f0"/><rect x="24" y="24" width="1152" height="${height-48}" rx="28" fill="#fff" stroke="#c69b62" stroke-width="5"/><rect x="24" y="24" width="1152" height="115" rx="25" fill="#70432f"/><text x="600" y="96" text-anchor="middle" font-family="Arial" font-size="42" font-weight="700" fill="#fff">مخبزة تشبورت · تقرير المحل</text>${textNodes}<text x="600" y="${height-55}" text-anchor="middle" font-family="Arial" font-size="22" fill="#8b4b2b">مخبزة تشبورت</text></svg>`;
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}), url=URL.createObjectURL(blob);
+    try {
+      const img=new Image(); img.src=url; await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;});
+      const canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height;
+      const ctx=canvas.getContext('2d'); ctx.fillStyle='#fbf7f0'; ctx.fillRect(0,0,width,height); ctx.drawImage(img,0,0);
+      const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      const shopName=($('shopReportOutput').querySelector('.shop-report-meta strong')?.textContent||'shop').replace(/[^\w\u0600-\u06FF-]+/g,'-');
+      const file=new File([png],`تقرير-${shopName}-${dateNow()}.png`,{type:'image/png'});
+      if(navigator.canShare?.({files:[file]}) && navigator.share) await navigator.share({files:[file],title:'تقرير مخبزة تشبورت',text:'تقرير استهلاك المحل'});
+      else { const a=document.createElement('a');a.href=URL.createObjectURL(png);a.download=file.name;a.click();URL.revokeObjectURL(a.href);alert('تم تجهيز الصورة. يمكنك إرفاقها في واتساب.'); }
+    } catch(err) { console.error(err); alert('تعذر إنشاء الصورة على هذا المتصفح. يمكنك استخدام طباعة / حفظ PDF.'); }
+    finally { URL.revokeObjectURL(url); }
+  }
+
+  $('shopReportList')?.addEventListener('click', async e => {
+    const imageBtn=e.target.closest('.shop-image-report');
+    if(imageBtn){
+      $('shopReportSelect').value=imageBtn.dataset.shopId;
+      try { await renderShopReport(); await exportShopReportImage(); }
+      catch(err){ console.error(err); alert('تعذر إنشاء صورة التقرير.'); }
+    }
+  });
+
+  $('printAllShopReports')?.addEventListener('click', async () => {
     if (!$('shopReportSelect').value) {
       await renderShopReport();
       alert('تم إعداد صفحات جميع المحلات. من نافذة الطباعة اختر حفظ PDF؛ وللحصول على ملفات مستقلة، اختر كل محل على حدة واطبع تقريره.');
