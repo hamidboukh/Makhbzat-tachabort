@@ -101,6 +101,83 @@ th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right;white
 .shop-report-footer{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #e6d6c1;margin-top:20px;padding-top:12px;color:#8b735d;font-size:11px}
 @media(max-width:600px){.shop-pdf-page{padding:12px}.shop-report-banner{align-items:flex-start;flex-direction:column}.shop-report-title{text-align:right}.shop-report-meta{grid-template-columns:1fr 1fr}.shop-report-kpis{grid-template-columns:1fr 1fr}.shop-pdf-page .table-wrap{overflow-x:auto}.shop-pdf-page table{min-width:680px}}
 @media print{body.print-shop-report .shop-pdf-page{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:10mm}.shop-pdf-page{break-after:page;page-break-after:always}.shop-pdf-page:last-child{break-after:auto;page-break-after:auto}.shop-report-banner,.shop-report-kpis .kpi-total,.shop-report-due,.shop-pdf-page th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* إصلاح نهائي لطباعة تقرير المحل: تجاوز قواعد إخفاء الصفحة العامة */
+@page shopReport { size: A4 landscape; margin: 10mm; }
+@media print {
+  html, body { width:100% !important; min-width:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+  body.print-shop-report { direction:rtl !important; }
+  body.print-shop-report > header,
+  body.print-shop-report > main,
+  body.print-shop-report main,
+  body.print-shop-report main > #reports,
+  body.print-shop-report #reports,
+  body.print-shop-report #shopReportOutput {
+    display:block !important;
+    visibility:visible !important;
+  }
+  body.print-shop-report > header { display:none !important; }
+  body.print-shop-report main {
+    position:static !important; width:100% !important; max-width:none !important;
+    margin:0 !important; padding:0 !important;
+  }
+  body.print-shop-report #reports {
+    width:100% !important; max-width:none !important; margin:0 !important;
+    padding:0 !important; border:0 !important; box-shadow:none !important;
+  }
+  body.print-shop-report #reports > *:not(#shopReportOutput) { display:none !important; }
+  body.print-shop-report #shopReportOutput {
+    position:static !important; inset:auto !important; width:100% !important;
+    max-width:none !important; margin:0 !important; padding:0 !important;
+    overflow:visible !important;
+  }
+  body.print-shop-report #shopReportOutput,
+  body.print-shop-report #shopReportOutput * { visibility:visible !important; }
+  body.print-shop-report .shop-report-list,
+  body.print-shop-report .page-break { display:none !important; }
+  body.print-shop-report .shop-pdf-page {
+    page:shopReport; display:block !important; direction:rtl !important; text-align:right !important;
+    width:100% !important; max-width:none !important; min-width:0 !important;
+    margin:0 !important; padding:0 !important; border:0 !important;
+    border-radius:0 !important; box-shadow:none !important; background:#fff !important;
+    break-after:page; page-break-after:always;
+  }
+  body.print-shop-report .shop-pdf-page:last-child { break-after:auto; page-break-after:auto; }
+  body.print-shop-report .shop-report-banner,
+  body.print-shop-report .shop-report-meta,
+  body.print-shop-report .shop-report-kpis,
+  body.print-shop-report .shop-report-finance,
+  body.print-shop-report .shop-report-footer { width:100% !important; }
+  body.print-shop-report .shop-report-meta { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+  body.print-shop-report .shop-report-kpis { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+  body.print-shop-report .shop-pdf-page .table-wrap {
+    display:block !important; width:100% !important; max-width:none !important;
+    overflow:visible !important;
+  }
+  body.print-shop-report .shop-pdf-page table {
+    display:table !important; table-layout:fixed !important; direction:rtl !important;
+    width:100% !important; min-width:0 !important; max-width:none !important;
+    border-collapse:collapse !important; font-size:9px !important;
+  }
+  body.print-shop-report .shop-pdf-page th,
+  body.print-shop-report .shop-pdf-page td {
+    display:table-cell !important; white-space:normal !important;
+    overflow-wrap:anywhere !important; word-break:normal !important;
+    padding:6px 4px !important; text-align:center !important;
+    border:1px solid #d8c7b5 !important;
+  }
+  body.print-shop-report .shop-pdf-page tr { display:table-row !important; }
+  body.print-shop-report .shop-pdf-page thead { display:table-header-group !important; }
+  body.print-shop-report .shop-pdf-page tbody { display:table-row-group !important; }
+  body.print-shop-report .shop-report-title { text-align:left !important; }
+  body.print-shop-report .shop-report-banner,
+  body.print-shop-report .shop-report-kpis .kpi-total,
+  body.print-shop-report .shop-report-due,
+  body.print-shop-report .shop-pdf-page th {
+    -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+  }
+}
+
 </style>
 </head>
 <body>
